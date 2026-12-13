@@ -157,71 +157,71 @@
     "min_switch_ms": 4000,
     "idle_gestures": {
       "interval_ms": [
-        20000,
-        60000
+        40000,
+        90000
       ],
       "gestures": [
         {
           "expression": "idle_look_away",
           "duration_ms": [
-            5000,
-            8000
+            8000,
+            14000
           ]
         },
         {
           "expression": "idle_hair",
           "duration_ms": [
-            5000,
-            8000
+            8000,
+            14000
           ]
         },
         {
           "expression": "idle_yawn",
           "duration_ms": [
-            5000,
-            8000
+            8000,
+            14000
           ]
         },
         {
           "expression": "idle_tea",
           "duration_ms": [
-            5000,
-            8000
+            8000,
+            14000
           ]
         },
         {
           "expression": "idle_chin",
           "duration_ms": [
-            5000,
-            8000
+            8000,
+            14000
           ]
         },
         {
           "expression": "idle_stretch",
           "duration_ms": [
-            5000,
-            8000
+            8000,
+            14000
           ]
         },
         {
           "expression": "idle_book",
           "duration_ms": [
-            8000,
-            12000
+            12000,
+            20000
           ]
         },
         {
           "expression": "idle_doze",
           "duration_ms": [
-            8000,
-            12000
+            12000,
+            20000
           ]
         },
         {
           "expression": "idle_hum",
           "duration_ms": [
-            5000,
-            8000
+            8000,
+            14000
           ]
         }
       ]
