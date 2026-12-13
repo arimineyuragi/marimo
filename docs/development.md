@@ -704,6 +704,7 @@ Registered hooks in `~/.gemini/config/hooks.json` invoke `marimo-hook antigravit
 - **macOS general**: Reads `__CFBundleIdentifier`; if absent (e.g., Codex desktop app), walks ancestor processes to the outermost non-`LSBackgroundOnly` app's `Info.plist`. Remaining unknown Codex sessions with `originator == "Codex Desktop"` map to `com.openai.codex`.
 - **Claude desktop (Code tab)**: Records `CLAUDE_CODE_HOST_SESSION_ID` (`local_` + up to 64 alphanumerics/hyphens) as `desktop_session` for `claude://code/continue?session=` (undocumented; falls back to focusing app).
 - **T3 Code (Claude Code threads)**: Records `T3CODE_THREAD_ID` (`__CFBundleIdentifier=com.t3tools.t3code`, confirmed on T3 Code 0.1.16) and `userdata/environment-id` as `t3_thread` for `t3code://threads/<env>/<thread>` (undocumented; Claude Code only because Codex shares provider sessions across threads).
+  - Child threads that T3 Code creates (for example with `delegate_task`) get a `T3CODE_THREAD_ID` shaped like `thread:delegated-task:…` or `thread:subagent:…` instead of a UUID (undocumented). Because the parent thread's row already shows it is working, Claude Code and agy conversations with such an id get no row. Codex children are already excluded because their rollout's `thread_source` is `subagent`.
 
 ### Click-through
 

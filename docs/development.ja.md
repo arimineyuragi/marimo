@@ -705,6 +705,7 @@ OpenCode v2 プラグイン（`plugins/marimo.js`）は、TUI ではなく会話
 - **macOS 基本**: 環境変数 `__CFBundleIdentifier` を使用。未設定時（Codex デスクトップアプリ等）は祖先プロセスをたどり、最外部アプリ（`LSBackgroundOnly` アプリは除外）の `Info.plist` から bundle id を取得。なお不明な Codex は rollout の `originator == "Codex Desktop"` から `com.openai.codex` と判定。
 - **Claude デスクトップ（Code タブ）**: 環境変数 `CLAUDE_CODE_HOST_SESSION_ID`（`local_`＋英数字・ハイフン 64 文字以内）を `desktop_session` として記録し、`claude://code/continue?session=` で開く（非公開仕様、形式外は前面表示のみ）。
 - **T3 Code（Claude Code スレッド）**: 環境変数 `T3CODE_THREAD_ID`（`__CFBundleIdentifier=com.t3tools.t3code`、T3 Code 0.1.16 確認）と `userdata/environment-id` を `t3_thread` として記録し、`t3code://threads/<env>/<thread>` で開く（非公開仕様、Codex は複数スレッドでセッション共有のため対象外）。
+  - T3 Code が `delegate_task` などで作った子のスレッドは、`T3CODE_THREAD_ID` が UUID ではなく `thread:delegated-task:…` や `thread:subagent:…` の形になります（非公開仕様）。子を任せた親のスレッドの行が作業中を示すため、Claude Code と agy では、この形の id を持つ会話の行を作りません。Codex の子は rollout の `thread_source` が `subagent` なので、元から除外されます。
 
 ### クリックの透過
 

@@ -58,6 +58,14 @@ fn t3_thread() -> Option<T3Thread> {
     })
 }
 
+/// T3 Code が別のスレッドから作った子のスレッドで動いているか。T3 Code は利用者が開いたスレッドに UUID を、
+/// delegate_task などで作った子のスレッドに `thread:delegated-task:…` や `thread:subagent:…` の形の id を
+/// 振り、子のスレッドで動かす CLI の T3CODE_THREAD_ID にもその id を入れる（T3 Code 0.1.16 の状態の記録と
+/// プロセスの環境で確認した。形は公開の仕様ではない）。子を任せた親のスレッドの行が作業中を示すので、子は並べない。
+pub fn t3_child_thread() -> bool {
+    var("T3CODE_THREAD_ID").is_some_and(|id| id.starts_with("thread:"))
+}
+
 /// T3 Code のデータのフォルダ。`t3 --help` の --base-dir の説明にある T3CODE_HOME で、既定は ~/.t3 である。
 pub fn t3code_home() -> Option<PathBuf> {
     match var("T3CODE_HOME") {
