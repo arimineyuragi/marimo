@@ -32,6 +32,9 @@ struct Env {
     /// XDG_CONFIG_HOME として渡す場所。その下の opencode を with_opencode で作るまでは、OpenCode は
     /// 入っていない扱いになる。
     xdg: PathBuf,
+    /// T3CODE_HOME として渡す場所。利用者の本物の ~/.t3 にある agy のプロファイルへ書き込まないよう、
+    /// install と uninstall を起動するときは必ずこれを渡す。
+    t3: PathBuf,
 }
 
 impl Env {
@@ -48,6 +51,7 @@ impl Env {
             settings: claude.join("settings.json"),
             codex: dir.path().join("codex"),
             xdg: dir.path().join("xdg"),
+            t3: dir.path().join("t3"),
             dir,
         }
     }
@@ -71,6 +75,7 @@ impl Env {
             .env("USERPROFILE", self.dir.path())
             .env("CODEX_HOME", &self.codex)
             .env("XDG_CONFIG_HOME", &self.xdg)
+            .env("T3CODE_HOME", &self.t3)
             .env_remove("CLAUDE_CONFIG_DIR")
             .stdin(Stdio::null())
             .output()
@@ -479,11 +484,12 @@ fn claude_config_dir_sets_the_default_settings_path() {
         .args(["install", "--dry-run"])
         .env("MARIMO_HOME", &env.home)
         .env("CLAUDE_CONFIG_DIR", env.settings.parent().unwrap())
-        // Antigravity の設定は ~/.gemini/config から探すので、利用者の本物のホームを読ませない。
+        // Antigravity の設定は ~/.gemini/config と T3 Code のフォルダから探すので、利用者の本物のものを読ませない。
         .env("HOME", env.dir.path())
         .env("USERPROFILE", env.dir.path())
         .env("CODEX_HOME", &env.codex)
         .env("XDG_CONFIG_HOME", &env.xdg)
+        .env("T3CODE_HOME", &env.t3)
         .output()
         .unwrap();
     assert!(
@@ -507,6 +513,7 @@ fn missing_claude_folder_skips_claude_and_still_copies() {
         .env("USERPROFILE", env.dir.path())
         .env("CODEX_HOME", &env.codex)
         .env("XDG_CONFIG_HOME", &env.xdg)
+        .env("T3CODE_HOME", &env.t3)
         .stdin(Stdio::null())
         .output()
         .unwrap();
@@ -1033,4 +1040,112 @@ fn opencode_plugin_link_is_followed() {
             .is_symlink()
     );
     assert_eq!(fs::read_to_string(&dotfiles).unwrap(), text);
+}
+
+// T3 Code が agy に渡す設定のフォルダ（プロファイル）の config/hooks.json にも、~/.gemini/config/hooks.json と
+// 同じ marimo の項目を登録し、uninstall で取り除く。config/ の無いプロファイルと、リンクの hooks.json には触れない。
+#[test]
+fn antigravity_hooks_go_to_gemini_config_and_t3_profiles() {
+    let env = Env::new("m");
+    fs::write(&env.settings, "{}").unwrap();
+    let profiles = env
+        .t3
+        .join("userdata")
+        .join("providers")
+        .join("antigravity");
+    let gemini = env
+        .dir
+        .path()
+        .join(".gemini")
+        .join("config")
+        .join("hooks.json");
+    let fresh = profiles.join("a1").join("config").join("hooks.json");
+    let shared = profiles.join("b2").join("config").join("hooks.json");
+    let unfinished = profiles.join("c3");
+    let other = json!({"lint": {"Stop": [{"type": "command", "command": "./lint.sh"}]}});
+    for path in [&gemini, &fresh, &shared] {
+        fs::create_dir_all(path.parent().unwrap()).unwrap();
+    }
+    fs::create_dir_all(&unfinished).unwrap();
+    fs::write(&shared, pretty(&other)).unwrap();
+    #[cfg(unix)]
+    let (linked, managed) = {
+        let linked = profiles.join("d4").join("config").join("hooks.json");
+        fs::create_dir_all(linked.parent().unwrap()).unwrap();
+        let managed = env.dir.path().join("managed-hooks.json");
+        fs::write(&managed, "{}\n").unwrap();
+        std::os::unix::fs::symlink(&managed, &linked).unwrap();
+        (linked, managed)
+    };
+    #[cfg(unix)]
+    let link_untouched = || {
+        assert!(
+            fs::symlink_metadata(&linked)
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert_eq!(fs::read_to_string(&managed).unwrap(), "{}\n");
+    };
+
+    let out = env.run(&["install", "--dry-run"]);
+    assert!(out.status.success());
+    assert!(!gemini.exists() && !fresh.exists());
+    assert_eq!(fs::read_to_string(&shared).unwrap(), pretty(&other));
+
+    let out = env.run(&["install"]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = stdout(&out);
+    if cfg!(windows) && text.contains("Antigravity のフックは扱いませんでした") {
+        return;
+    }
+    assert!(text.contains("起動し直して"), "{text}");
+    // (hooks.json, marimo のほかに残る項目)
+    let cases = [(&gemini, None), (&fresh, None), (&shared, Some("lint"))];
+    for (path, kept) in cases {
+        let installed: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+        let stop = installed["marimo"]["Stop"][0]["command"].as_str().unwrap();
+        assert!(stop.ends_with("antigravity-hook Stop"), "{path:?}: {stop}");
+        let names: Vec<&str> = installed
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(|k| k.as_str())
+            .collect();
+        assert_eq!(names.len(), 1 + usize::from(kept.is_some()), "{path:?}");
+        if let Some(kept) = kept {
+            assert_eq!(installed[kept], other[kept], "{path:?}");
+        }
+    }
+    assert!(!unfinished.join("config").exists());
+    #[cfg(unix)]
+    {
+        assert!(text.contains("触れていません"), "{text}");
+        link_untouched();
+    }
+
+    // 同じ実行ファイルで入れ直しても、どの hooks.json も書き換えない。
+    let before: Vec<Vec<u8>> = cases.iter().map(|(p, _)| fs::read(p).unwrap()).collect();
+    let out = env.run(&["install"]);
+    assert!(out.status.success());
+    assert!(!stdout(&out).contains("起動し直して"));
+    let after: Vec<Vec<u8>> = cases.iter().map(|(p, _)| fs::read(p).unwrap()).collect();
+    assert_eq!(after, before);
+
+    let out = env.run(&["uninstall"]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(fs::read_to_string(&gemini).unwrap(), "{}\n");
+    assert_eq!(fs::read_to_string(&fresh).unwrap(), "{}\n");
+    assert_eq!(fs::read_to_string(&shared).unwrap(), pretty(&other));
+    assert!(!unfinished.join("config").exists());
+    #[cfg(unix)]
+    link_untouched();
 }

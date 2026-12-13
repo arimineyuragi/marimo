@@ -45,21 +45,25 @@ fn ghostty_clue() -> Option<String> {
 
 // T3 Code（0.1.16）のスレッドで動く Claude Code の環境には T3CODE_THREAD_ID と
 // __CFBundleIdentifier=com.t3tools.t3code が入る（実機で確認した）。スレッドを開く URL には環境の id も
-// 要るが、それを持つ環境変数は無いので、T3 Code がデータのフォルダに置くファイルから読む。フォルダは
-// `t3 --help` の --base-dir の説明にある T3CODE_HOME で、既定は ~/.t3 である。ファイルの値が、T3 Code の
-// 画面の経路 /<環境の id>/<スレッドの id> の環境の id と同じであることを確認してある。
+// 要るが、それを持つ環境変数は無いので、T3 Code がデータのフォルダに置くファイルから読む。ファイルの値が、
+// T3 Code の画面の経路 /<環境の id>/<スレッドの id> の環境の id と同じであることを確認してある。
 fn t3_thread() -> Option<T3Thread> {
     let thread_id = var("T3CODE_THREAD_ID")?;
-    let base = match var("T3CODE_HOME") {
-        Some(dir) => PathBuf::from(dir),
-        None => marimo_core::paths::user_home()?.join(".t3"),
-    };
+    let base = t3code_home()?;
     let environment_id = std::fs::read_to_string(base.join("userdata/environment-id")).ok()?;
     let environment_id = environment_id.trim();
     (!environment_id.is_empty()).then(|| T3Thread {
         environment_id: environment_id.to_owned(),
         thread_id,
     })
+}
+
+/// T3 Code のデータのフォルダ。`t3 --help` の --base-dir の説明にある T3CODE_HOME で、既定は ~/.t3 である。
+pub fn t3code_home() -> Option<PathBuf> {
+    match var("T3CODE_HOME") {
+        Some(dir) => Some(PathBuf::from(dir)),
+        None => Some(marimo_core::paths::user_home()?.join(".t3")),
+    }
 }
 
 fn var(name: &str) -> Option<String> {

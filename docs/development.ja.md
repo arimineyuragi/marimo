@@ -60,7 +60,7 @@ marimo のビルド、フック登録の仕組み、保存データ、プライ�
 | --- | --- | --- |
 | Codex | `CODEX_HOME`（未設定時は `~/.codex`） | `hooks.json` |
 | OpenCode | `$XDG_CONFIG_HOME/opencode`（未設定時は `~/.config/opencode`、全 OS 共通） | `plugins/marimo.js` |
-| Antigravity | `~/.gemini/config` | `hooks.json` |
+| Antigravity | `~/.gemini/config`、T3 Code の agy のプロファイル（`<T3CODE_HOME>/userdata/providers/antigravity/*/config`、`T3CODE_HOME` の既定は `~/.t3`） | `hooks.json` |
 
 <details>
 <summary>Claude Code に登録する 16 イベントと exec form の詳細</summary>
@@ -175,7 +175,11 @@ OpenCode v2 は設定フォルダの `plugins/` 内 JS を自動ロードする�
 
 ### Antigravity のフック
 
-`~/.gemini/config/hooks.json` の最上位に `marimo` エントリのみを追加・更新します（他エントリには触れません）。agy はフック終了まで処理が止まるため、状態決定に必要な 4 イベントのみ（タイムアウト 10 秒）を登録し、イベント名を引数で渡します。
+`~/.gemini/config/hooks.json` の最上位に `marimo` エントリのみを追加・更新します（他エントリには触れません）。
+
+T3 Code は agy を `agy acp --gemini-dir <プロファイル>` で起動し、プロファイルへは `AGENTS.md`、`GEMINI.md`、`config/skills.json`、`config/mcp_config.json` とスキルのフォルダしかリンクしないため、`~/.gemini/config/hooks.json` は読まれません（T3 Code 0.1.16 の本体のコードで確認）。そこで `config/` があるプロファイルごとの `hooks.json` にも同じ `marimo` エントリを登録します。`install` の後に作られたプロファイルには、`install` を再実行するまでフックがありません。プロファイルの `hooks.json` がシンボリックリンクのときは、T3 Code が管理している場合があるため書き込みません。T3 Code は、フックか MCP の設定があるプロファイルでは Antigravity による文章の生成を使わなくなります。
+
+agy はフック終了まで処理が止まるため、状態決定に必要な 4 イベントのみ（タイムアウト 10 秒）を登録し、イベント名を引数で渡します。
 
 ```json
 {
@@ -414,11 +418,13 @@ npm run build
 | Claude Code | VS Code 拡張 / Linux | 未確認 | statusLine 動作・Linux 全般は未確認 |
 | Claude Code | クラウドセッション / Cowork | 対象外 | ローカルの `settings.json` フックが発火しない |
 | **Codex** | macOS デスクトップアプリ / CLI | 確認済み | `/hooks` 信頼後に状態・タイトル・コンテキスト・移動・利用制限を確認 |
+| Codex | macOS T3 Code 0.1.16 | 未確認 | `originator` が `T3 Code` の会話を表示する |
 | Codex | Windows CLI | 一部確認済み | フック・状態更新・アイコン表示を確認（パス制約あり） |
 | **Hermes Agent** | Windows Discord gateway | 一部確認済み | 手動登録後に作業中→完了・裏見直し除外・Discord 移動を確認（承認待ち・エラー・CLI 未確認） |
 | **OpenCode** | macOS ターミナル v2 | 一部確認済み | `--standalone` / TUI＋サービスで作業・許可・質問・中断・エラー・サブエージェント・Ghostty 移動を確認 |
 | OpenCode | Windows v2 TUI / v1 アプリ | 未確認 / 対象外 | Windows は未確認、v1 はプラグイン仕組みが異なるため非対応 |
 | **Antigravity** | macOS agy 1.5.8 CLI / Gemini アプリ | 一部確認済み | CLI・アプリとも状態遷移・要約・トークン数・移動・サブエージェント・委任除外を確認（中断・エラー未確認） |
+| Antigravity | macOS T3 Code 0.1.16 | 未確認 | T3 Code のプロファイルの `hooks.json` に登録したフックで表示する |
 | Antigravity | Windows | 未確認 | 未確認 |
 
 <details>
@@ -586,8 +592,9 @@ Claude Code での取得方法です（他ツールは各節参照）。
 <summary>Codex の自動レビュー判定・プログラム起動会話の除外・サイドチャット処理</summary>
 
 - **自動レビュー（`auto_review`）**: rollout 最終 `turn_context` の `approvals_reviewer` が `auto_review` のときは `PermissionRequest` でも作業中を維持します（codex-cli 0.177 で事前発火を確認）。画像埋め込みで 4 MB 範囲外へ押し出される対策として `UserPromptSubmit` 時にも読み取って状態ファイルの `auto_review` へ記憶します（個別上書きや人間エスカレーションとの区別は不可、`request_permissions` は承認待ちのまま）。
-- **クライアント判別と除外**: rollout 先頭 `session_meta` の `originator` がユーザー操作クライアント（`Codex Desktop` / `codex-tui` / `codex_vscode`）かつ `thread_source` が `user` または未設定の会話のみ状態ファイルを作成します（未文書化、ローカル確認済み）。
+- **クライアント判別と除外**: rollout 先頭 `session_meta` の `originator` がユーザー操作クライアント（`Codex Desktop` / `codex-tui` / `codex_vscode` / `T3 Code`）かつ `thread_source` が `user` または未設定の会話のみ状態ファイルを作成します（未文書化、ローカル確認済み）。
   - `codex_exec` / `codex-async-bridge` / `Claude Code`（委任元が表示済み）や rollout のない提案生成バックグラウンド会話（cwd `/`、`~/.codex/ambient-suggestions`）は除外。
+  - T3 Code が内部で動かすレビューの会話も `originator` は `T3 Code` ですが、`thread_source` が `guardian_review` なので除外されます。
   - `tui_side_chat` / `subagent` / `guardian_review` は `thread_source`（0.177 確認、0.159.3 になし）で除外し、サイドチャットは `forked_from_id` の元会話へ `side_chat_title` として記録。
   - rollout 未作成・先頭 64 KB 超のフックでは作成を見送り、作成済みファイルは `transcript_path` を持たない `SessionEnd` 等では消しません。利用制限は除外会話からも記録します。
 
