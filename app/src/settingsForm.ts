@@ -1,5 +1,6 @@
 import { BUBBLE_SECONDS_CHOICES } from "./bubbleSettings";
 import {
+  CONTEXT_UNITS,
   DEFAULT_PANEL_OPACITY,
   DEFAULT_TINT,
   PANEL_OPACITY_MAX,
@@ -185,6 +186,7 @@ export function formValues(state: SettingsState): FormValues {
     panel_collapsed: display.panel_style === "collapsed",
     hide_keeps_limits: display.hide_keeps_limits,
     show_numbers: display.show_numbers,
+    context_unit: display.context_unit,
     show_projection: display.show_projection,
     row_order: display.row_order,
     panel_opacity: String(opacityPercent(display.panel_opacity)),
@@ -249,6 +251,10 @@ export function requestFor(control: FormControl, phase: "input" | "change"): Set
     case "row_order": {
       const order = ROW_ORDERS.find((o) => o === value);
       return order ? { kind: "display", patch: { row_order: order } } : null;
+    }
+    case "context_unit": {
+      const unit = CONTEXT_UNITS.find((u) => u === value);
+      return unit ? { kind: "display", patch: { context_unit: unit } } : null;
     }
     case "bubble_waiting":
     case "bubble_done":

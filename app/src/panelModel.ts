@@ -7,6 +7,11 @@ export type RowOrder = "started" | "status" | "updated";
 
 export const ROW_ORDERS: readonly RowOrder[] = ["started", "status", "updated"];
 
+/** セッションの行のコンテキスト使用率を、% のバーで出すかトークン数で出すか。 */
+export type ContextUnit = "percent" | "tokens";
+
+export const CONTEXT_UNITS: readonly ContextUnit[] = ["percent", "tokens"];
+
 // 英語はトレイのメニュー（tray.rs の order_label）と揃える。
 export function rowOrderLabel(order: RowOrder): string {
   switch (order) {
@@ -113,6 +118,7 @@ export interface PanelDisplay {
   tint_strength: number;
   /** コンテキスト使用率と利用制限の数値を、ツールチップだけでなくバーの横にも出す。 */
   show_numbers: boolean;
+  context_unit: ContextUnit;
   /** パネルを隠すときも、立ち絵の有無によらず利用制限の欄を残す。 */
   hide_keeps_limits: boolean;
   /** 利用制限のバーとツールチップに、リセット時の使用率の見込みを出す。 */
@@ -127,6 +133,7 @@ export const DEFAULT_PANEL_DISPLAY: PanelDisplay = {
   panel_scale: DEFAULT_PANEL_SCALE,
   tint_strength: DEFAULT_TINT,
   show_numbers: false,
+  context_unit: "percent",
   hide_keeps_limits: false,
   show_projection: true,
 };
@@ -135,6 +142,7 @@ export interface PanelView {
   collapsed: boolean;
   keepLimits: boolean;
   numbers: boolean;
+  contextUnit: ContextUnit;
   projection: boolean;
   order: RowOrder;
   plan: PanelPlan;
@@ -145,7 +153,7 @@ export function panelView(
   ack: Acknowledged,
   display: Pick<
     PanelDisplay,
-    "panel_style" | "row_order" | "show_numbers" | "hide_keeps_limits" | "show_projection"
+    "panel_style" | "row_order" | "show_numbers" | "context_unit" | "hide_keeps_limits" | "show_projection"
   > = DEFAULT_PANEL_DISPLAY,
   now: number = Date.now(),
   keep: ReadonlySet<string> = new Set(),
@@ -155,6 +163,7 @@ export function panelView(
     collapsed: display.panel_style === "collapsed",
     keepLimits: display.hide_keeps_limits,
     numbers: display.show_numbers,
+    contextUnit: display.context_unit,
     projection: display.show_projection,
     order,
     plan: planPanel(snapshot, ack, order, now, keep),
@@ -174,6 +183,7 @@ export function panelSignature(view: PanelView, now: number, todayOpen: boolean)
     lang(),
     view.collapsed,
     view.numbers,
+    view.contextUnit,
     view.order,
     todayOpen,
     plan.rows,

@@ -16,10 +16,10 @@ use crate::paths::MarimoHome;
 use crate::process;
 use crate::repo::repo_name;
 use crate::state::{
-    AgentRun, CodexRateLimits, ContextUsage, HookInput, HostProcess, Origin, Provider, RateLimits,
-    RateWindow, SessionState, Snapshot, Status, Transition, aggregate, clean_title,
-    context_from_codex, context_from_transcript, expire_agents, refresh_repo, transition,
-    without_agents,
+    AgentRun, CodexRateLimits, ContextLimits, ContextUsage, HookInput, HostProcess, Origin,
+    Provider, RateLimits, RateWindow, SessionState, Snapshot, Status, Transition, aggregate,
+    clean_title, context_from_codex, context_from_transcript, context_with_window, expire_agents,
+    refresh_repo, transition, without_agents,
 };
 use crate::stats;
 use crate::time::{now_ms, parse_rfc3339_utc_ms, rfc3339_utc, utc_date};
@@ -245,6 +245,8 @@ pub struct HookExtras {
     pub host: Option<HostProcess>,
     /// フックの実行時に会話ログから求めたコンテキストの使用量。状態を変えないイベントでも、行があれば書く。
     pub context: Option<ContextUsage>,
+    /// 環境変数 CLAUDE_CODE_AUTO_COMPACT_WINDOW の値。
+    pub auto_compact_window: Option<u64>,
     /// Codex の rollout の turn_context から読んだ、承認を自動レビューが判断するか。読めなければ None で、
     /// 覚えている値を変えない。
     pub auto_review: Option<bool>,
@@ -306,6 +308,10 @@ fn apply_session(home: &MarimoHome, input: &HookInput, extras: &HookExtras) -> i
     let path = path.as_path();
     let current = read_session(home, input.provider, &input.session_id);
     let now = now_ms();
+    let limits = ContextLimits {
+        window: input.context_window_size(),
+        auto_compact_window: extras.auto_compact_window,
+    };
     let transition = if extras.hidden {
         Transition::Delete
     } else if extras.only_existing && current.is_none() {
@@ -338,10 +344,16 @@ fn apply_session(home: &MarimoHome, input: &HookInput, extras: &HookExtras) -> i
             {
                 next.origin.get_or_insert_default().projects_session = true;
             }
-            if let Some(u) = usage
-                && let Some(ctx) =
-                    context_from_transcript(next.context.as_ref(), u.context_tokens, now_ms())
-            {
+            let ctx = match usage {
+                Some(u) => context_from_transcript(
+                    next.context.as_ref(),
+                    u.context_tokens,
+                    limits,
+                    now_ms(),
+                ),
+                None => context_with_window(next.context.as_ref(), limits, now),
+            };
+            if let Some(ctx) = ctx {
                 next.context = Some(ctx);
             }
             if let Some(u) = extras.rollout.as_ref().and_then(|r| r.usage.as_ref()) {
@@ -384,13 +396,22 @@ fn apply_session(home: &MarimoHome, input: &HookInput, extras: &HookExtras) -> i
             record(None);
             Ok(())
         }
-        Transition::Nothing => match (current, extras.context.clone()) {
-            (Some(mut session), Some(context)) => {
-                session.context = Some(context);
-                write_json_atomic(path, &session)
+        Transition::Nothing => {
+            let Some(mut session) = current else {
+                return Ok(());
+            };
+            let context = extras
+                .context
+                .clone()
+                .or_else(|| context_with_window(session.context.as_ref(), limits, now));
+            match context {
+                Some(context) => {
+                    session.context = Some(context);
+                    write_json_atomic(path, &session)
+                }
+                None => Ok(()),
             }
-            _ => Ok(()),
-        },
+        }
     }
 }
 
@@ -1533,6 +1554,65 @@ mod tests {
             let session = read_session(&home, Provider::Antigravity, "c1").unwrap();
             assert_eq!(session.context, Some(usage(tokens)), "{event}");
         }
+    }
+
+    // フックの入力の上限を親の会話の行に覚え、上限の無い後のイベントでも会話ログのトークン数から % を出す。
+    #[test]
+    fn hook_input_window_gives_transcript_context_a_percentage() {
+        let (_d, home) = home();
+        let context = |home: &MarimoHome| {
+            read_session(home, Provider::Claude, "w1")
+                .unwrap()
+                .context
+                .unwrap()
+        };
+        hook(
+            &home,
+            json!({"session_id":"w1","hook_event_name":"PreToolUse","tool_name":"Bash",
+                   "context_window":{"context_window_size":1_000_000}}),
+        );
+        let c = context(&home);
+        assert_eq!(
+            (
+                c.context_window_size,
+                c.used_percentage,
+                c.total_input_tokens
+            ),
+            (Some(1_000_000), None, None)
+        );
+
+        let post: HookInput = serde_json::from_value(
+            json!({"session_id":"w1","hook_event_name":"PostToolUse","transcript_path":"/t.jsonl"}),
+        )
+        .unwrap();
+        let extras = HookExtras {
+            transcript: Some(TranscriptTail {
+                usage: Some(transcript::TranscriptUsage {
+                    context_tokens: 100_000,
+                    entrypoint: None,
+                }),
+                ..TranscriptTail::default()
+            }),
+            ..HookExtras::default()
+        };
+        apply_hook(&home, &post, &extras).unwrap();
+        let c = context(&home);
+        assert_eq!(
+            (c.context_window_size, c.used_percentage),
+            (Some(1_000_000), Some(10.0))
+        );
+
+        // サブエージェントの入力の上限は、サブエージェント自身のモデルのものなので覚えない。
+        hook(
+            &home,
+            json!({"session_id":"w1","hook_event_name":"PreToolUse","tool_name":"Bash","agent_id":"a1",
+                   "context_window":{"context_window_size":200_000}}),
+        );
+        let c = context(&home);
+        assert_eq!(
+            (c.context_window_size, c.used_percentage),
+            (Some(1_000_000), Some(10.0))
+        );
     }
 
     #[test]

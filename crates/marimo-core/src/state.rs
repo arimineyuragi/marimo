@@ -244,30 +244,91 @@ pub fn context_from_codex(usage: &CodexTokenUsage, now_ms: u64) -> ContextUsage 
     }
 }
 
-/// 会話ログから数えたトークン数で、保存済みのコンテキスト使用量を更新する。上限は statusLine から
-/// 得た値だけを使い、無ければ % を出さない。モデル名から上限を推し量ると、1M のバージョンかどうかが
-/// 分からず誤った % を出すからである。
+/// 会話ログのトークン数から % を出すための上限。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ContextLimits {
+    /// このイベントのフックの入力にあった、モデルのコンテキストの上限（HookInput::context_window_size）。
+    pub window: Option<u64>,
+    /// 環境変数 CLAUDE_CODE_AUTO_COMPACT_WINDOW の値。
+    pub auto_compact_window: Option<u64>,
+}
+
+impl ContextLimits {
+    // statusLine の used_percentage は、CLAUDE_CODE_AUTO_COMPACT_WINDOW があるとモデルの上限ではなくその値に対する
+    // 割合になる（statusLine の記録の値で確かめた）ので、% の分母も上限とその値の小さい方にそろえる。
+    fn percentage(&self, tokens: u64, window: u64) -> f64 {
+        let denominator = self
+            .auto_compact_window
+            .filter(|a| *a > 0)
+            .map_or(window, |a| a.min(window));
+        tokens as f64 / denominator as f64 * 100.0
+    }
+}
+
+// statusLine の値が新しいうちは、フックの側で書き換えない。
+fn fresh_statusline(existing: Option<&ContextUsage>, now_ms: u64) -> bool {
+    existing.is_some_and(|e| {
+        e.source.as_deref() == Some("statusline")
+            && e.used_percentage.is_some()
+            && now_ms.saturating_sub(e.updated_at) < STATUSLINE_FRESH_MS
+    })
+}
+
+/// 会話ログから数えたトークン数で、保存済みのコンテキスト使用量を更新する。上限はこのイベントの入力にあった
+/// `limits.window` か、保存済みの context_window_size（前のイベントの入力か statusLine から得た値）だけを使い、
+/// どちらも無ければ % を出さない。200k と 1M を選べるモデルは、会話ログのモデルの id からどちらで動いているか
+/// 分からず、モデル名から推し量ると誤った % を出すからである。上限を入力に入れない古い Claude Code では、
+/// statusLine の動かない会話（T3 Code、デスクトップアプリの Code タブ）はトークン数だけになる。
+/// context_window_size にはモデルの上限を残し、auto-compact の上限は % の分母にだけ使う。
 pub fn context_from_transcript(
     existing: Option<&ContextUsage>,
     tokens: u64,
+    limits: ContextLimits,
     now_ms: u64,
 ) -> Option<ContextUsage> {
-    if let Some(e) = existing
-        && e.source.as_deref() == Some("statusline")
-        && e.used_percentage.is_some()
-        && now_ms.saturating_sub(e.updated_at) < STATUSLINE_FRESH_MS
-    {
+    if fresh_statusline(existing, now_ms) {
         return None;
     }
-    let window = existing
-        .and_then(|e| e.context_window_size)
+    let window = limits
+        .window
+        .or_else(|| existing.and_then(|e| e.context_window_size))
         .filter(|w| *w > 0);
     Some(ContextUsage {
-        used_percentage: window.map(|w| tokens as f64 / w as f64 * 100.0),
+        used_percentage: window.map(|w| limits.percentage(tokens, w)),
         total_input_tokens: Some(tokens),
         context_window_size: window,
         updated_at: now_ms,
         source: Some("transcript".to_owned()),
+    })
+}
+
+/// フックの入力にあった上限を、保存済みのコンテキスト使用量に書き込む。PostToolUse や Stop の入力に上限が
+/// 無くても、会話ログから数えたトークン数で % を出せるようにするためである。保存済みのトークン数があれば % も
+/// 出し直す。新しい statusLine の値は変えない。フックは頻繁に届くので、上限が変わらなければ None を返す。
+pub fn context_with_window(
+    existing: Option<&ContextUsage>,
+    limits: ContextLimits,
+    now_ms: u64,
+) -> Option<ContextUsage> {
+    let window = limits.window.filter(|w| *w > 0)?;
+    if fresh_statusline(existing, now_ms)
+        || existing.is_some_and(|e| e.context_window_size == Some(window))
+    {
+        return None;
+    }
+    Some(match existing {
+        Some(e) => ContextUsage {
+            used_percentage: e.total_input_tokens.map(|t| limits.percentage(t, window)),
+            context_window_size: Some(window),
+            ..e.clone()
+        },
+        None => ContextUsage {
+            used_percentage: None,
+            total_input_tokens: None,
+            context_window_size: Some(window),
+            updated_at: now_ms,
+            source: None,
+        },
     })
 }
 
@@ -527,6 +588,10 @@ pub struct HookInput {
     /// UserPromptSubmit で送られたプロンプトの本文。
     #[serde(default)]
     pub prompt: Option<String>,
+    /// Claude Code の入力の context_window。hooks のドキュメントに無い項目で、形が変わっても入力全体を
+    /// 捨てないよう、内容は context_window_size で読む。
+    #[serde(default)]
+    pub context_window: Option<Value>,
 }
 
 /// Claude Code が利用者の入力の代わりに会話へ届けるメッセージの書き出し。バックグラウンドの作業の完了通知と、
@@ -553,6 +618,21 @@ impl HookInput {
     /// agent_type は `--agent` で起動した親の会話にも入るので、見分けには使わない。
     pub fn subagent(&self) -> Option<&str> {
         self.agent_id.as_deref().filter(|a| !a.is_empty())
+    }
+
+    /// 親の会話の Claude Code の入力にある、そのセッションのモデルのコンテキストの上限。Claude Code は
+    /// statusLine と同じ context_window.context_window_size を PreToolUse と PermissionRequest の入力にも
+    /// 入れる（記録した入力で確かめた。Notification には無い）。サブエージェントの入力の値はサブエージェント自身の
+    /// モデルのものなので使わない。
+    pub fn context_window_size(&self) -> Option<u64> {
+        if self.provider != Provider::Claude || self.subagent().is_some() {
+            return None;
+        }
+        self.context_window
+            .as_ref()?
+            .get("context_window_size")?
+            .as_u64()
+            .filter(|w| *w > 0)
     }
 
     /// 親の会話の Stop の background_tasks から、ターンの後も動き続けるサブエージェントの ID を返す。
@@ -1620,6 +1700,7 @@ mod tests {
 
     #[test]
     fn transcript_context_respects_statusline() {
+        let none = ContextLimits::default();
         let fresh = ContextUsage {
             used_percentage: Some(40.0),
             total_input_tokens: Some(80_000),
@@ -1628,22 +1709,55 @@ mod tests {
             source: Some("statusline".into()),
         };
         assert_eq!(
-            context_from_transcript(Some(&fresh), 90_000, 1_000_000 + 60_000),
+            context_from_transcript(Some(&fresh), 90_000, none, 1_000_000 + 60_000),
             None
         );
-        let later = context_from_transcript(Some(&fresh), 90_000, 1_000_000 + 10 * 60_000).unwrap();
+        let later =
+            context_from_transcript(Some(&fresh), 90_000, none, 1_000_000 + 10 * 60_000).unwrap();
         assert_eq!(later.used_percentage, Some(45.0));
         assert_eq!(later.context_window_size, Some(200_000));
         assert_eq!(later.source.as_deref(), Some("transcript"));
-        // 上限が分からなければトークン数だけにする。
-        let bare = context_from_transcript(None, 142_000, 5).unwrap();
+        let again =
+            context_from_transcript(Some(&later), 100_000, none, 1_000_000 + 11 * 60_000).unwrap();
+        assert_eq!(again.used_percentage, Some(50.0));
+
+        let compact = ContextLimits {
+            window: None,
+            auto_compact_window: Some(650_000),
+        };
+        // 古くなった statusLine の値の後も、statusLine と同じく auto-compact の上限に対する割合にする。
+        let stale_1m = ContextUsage {
+            used_percentage: Some(52.0),
+            total_input_tokens: Some(339_686),
+            context_window_size: Some(1_000_000),
+            ..fresh.clone()
+        };
+        let c = context_from_transcript(Some(&stale_1m), 325_000, compact, 1_000_000 + 10 * 60_000)
+            .unwrap();
+        assert_eq!(
+            (c.used_percentage, c.context_window_size),
+            (Some(50.0), Some(1_000_000))
+        );
+        // モデルの上限が auto-compact の上限より小さければ、モデルの上限に対する割合にする。
+        let c = context_from_transcript(Some(&fresh), 90_000, compact, 1_000_000 + 10 * 60_000)
+            .unwrap();
+        assert_eq!(c.used_percentage, Some(45.0));
+        // statusLine の値が無くても、フックの入力に上限があれば % を出す。
+        let hook = ContextLimits {
+            window: Some(1_000_000),
+            ..compact
+        };
+        let c = context_from_transcript(None, 65_000, hook, 5).unwrap();
+        assert_eq!(
+            (c.used_percentage, c.context_window_size),
+            (Some(10.0), Some(1_000_000))
+        );
+        // 上限が分からなければ、auto-compact の上限があってもトークン数だけにする。
+        let bare = context_from_transcript(None, 142_000, compact, 5).unwrap();
         assert_eq!(
             (bare.used_percentage, bare.total_input_tokens),
             (None, Some(142_000))
         );
-        let again =
-            context_from_transcript(Some(&later), 100_000, 1_000_000 + 11 * 60_000).unwrap();
-        assert_eq!(again.used_percentage, Some(50.0));
     }
 
     const WORKTREE: &str = "/w/proj/.claude/worktrees/agent-a1";
