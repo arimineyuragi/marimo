@@ -206,7 +206,10 @@ fn hook(provider: Provider) -> Result<(), String> {
         rollout,
         title,
         host: host(&parsed.hook_event_name, current.as_ref()),
-        hidden: meta.as_ref().is_some_and(|m| !m.started_by_hand()),
+        // T3 Code の Codex は一つの app-server を複数のスレッドで使い回すので、環境変数のスレッドの id は
+        // 会話ごとに決まらない。Codex の子は rollout の thread_source で除く。
+        hidden: meta.as_ref().is_some_and(|m| !m.started_by_hand())
+            || (provider == Provider::Claude && origin::t3_child_thread()),
         // デスクトップアプリの ambient suggestions のように rollout を残さない会話は originator を読めないので、
         // 読めない会話には行を作らない。ただし SessionEnd は transcript_path を持たずに届き、rollout ができる前に
         // 届くフックもあるので、手で始めたと分かって既に作った行は残す。
@@ -340,7 +343,7 @@ fn antigravity_hook(event: Option<&str>) -> Result<(), String> {
         raw.hook_event_name = event.to_owned();
     }
     let home = home()?;
-    // Claude Code や Codex の中から起動した agy（作業を任された agy-async など）は、任せた側の行が
+    // Claude Code や Codex の中から起動した agy（作業を任された agy-async など）と、T3 Code の子のスレッドの agy は、任せた側の行が
     // 作業中を示しているので並べない。並べない会話の transcript は読まず、既に行があれば消すだけにする。
     let hidden = delegated();
     let current = store::read_session(&home, Provider::Antigravity, &raw.conversation_id);
@@ -397,10 +400,12 @@ fn antigravity_hook(event: Option<&str>) -> Result<(), String> {
 // Claude Code はツールから起動したプロセスに CLAUDECODE=1 を、Codex はシェルのコマンドに CODEX_THREAD_ID を
 // 設定する。agy は自分の環境をフックへ引き継ぐので、任された agy のフックにはこれらが見える。
 // Claude Code 自身のフックにも CLAUDECODE が見えるので、Claude Code のフックでは使わない。
+// T3 Code はスレッドごとに agy を起動するので、子のスレッドの agy は T3CODE_THREAD_ID で分かる。
 fn delegated() -> bool {
     ["CLAUDECODE", "CODEX_THREAD_ID"]
         .iter()
         .any(|k| std::env::var_os(k).is_some_and(|v| !v.is_empty()))
+        || origin::t3_child_thread()
 }
 
 fn record(label: &str) -> Result<(), String> {

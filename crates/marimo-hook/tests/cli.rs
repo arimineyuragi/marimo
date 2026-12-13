@@ -128,6 +128,20 @@ fn hook_records_origin_from_environment() {
             .get("t3_thread")
             .is_none()
     );
+
+    // T3 Code が delegate_task などで作った子のスレッドの会話は、親のスレッドの行に任せて並べない。
+    let child = [
+        ("__CFBundleIdentifier", "com.t3tools.t3code"),
+        (
+            "T3CODE_THREAD_ID",
+            "thread:delegated-task:command%3Amcp%3Ax",
+        ),
+        ("T3CODE_HOME", t3_home.to_str().unwrap()),
+    ];
+    let child_event =
+        json!({"session_id":"s2","hook_event_name":"UserPromptSubmit","prompt":"go","cwd":"/w/p"});
+    run_with_env(home, &["hook"], child_event.to_string().as_bytes(), &child);
+    assert!(session(home, "s2").is_none());
 }
 
 #[test]

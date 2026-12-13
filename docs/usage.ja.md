@@ -285,7 +285,7 @@ Claude Code・Codex・Antigravity はローカル導入済みデスクトップ�
 | VS Code 統合ターミナル | 作業フォルダを開いているウィンドウを前面表示（派生エディタはアプリを起動・前面表示） |
 | Claude デスクトップアプリ（Code タブ） | `claude://code/continue?session=<ID>` で該当会話を開く |
 | ChatGPT デスクトップアプリ（Codex） | `codex://threads/<ID>` で該当会話を開く |
-| T3 Code（Claude Code スレッド） | `t3code://threads/<環境ID>/<スレッドID>` で該当スレッドを開く |
+| T3 Code（Claude Code / Codex / agy のスレッド） | `t3code://threads/<環境ID>/<スレッドID>` で該当スレッドを開く |
 | Gemini デスクトップアプリ | Gemini アプリを前面表示 |
 | その他 | 記録されたアプリを前面表示（不明時は何もしない） |
 

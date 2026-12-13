@@ -60,7 +60,7 @@ See [2. Register with each tool](../README.md#2-register-with-each-tool) in the 
 | --- | --- | --- |
 | Codex | `CODEX_HOME` (default: `~/.codex`) | `hooks.json` |
 | OpenCode | `$XDG_CONFIG_HOME/opencode` (default: `~/.config/opencode`, all OSes) | `plugins/marimo.js` |
-| Antigravity | `~/.gemini/config` | `hooks.json` |
+| Antigravity | `~/.gemini/config`, T3 Code's agy profiles (`<T3CODE_HOME>/userdata/providers/antigravity/*/config`; `T3CODE_HOME` defaults to `~/.t3`) | `hooks.json` |
 
 <details>
 <summary>Claude Code 16 events and exec-form details</summary>
@@ -174,7 +174,11 @@ OpenCode v2 auto-loads JS files in `<config>/plugins/`, so `install` writes `plu
 
 ### Antigravity hooks
 
-Writes a single top-level `marimo` entry in `~/.gemini/config/hooks.json` without touching other entries. Because agy blocks on hooks, only the 4 events needed for state tracking are registered (10-second timeout), passing the event name as an argument:
+Writes a single top-level `marimo` entry in `~/.gemini/config/hooks.json` without touching other entries.
+
+T3 Code starts agy as `agy acp --gemini-dir <profile>` and links only `AGENTS.md`, `GEMINI.md`, `config/skills.json`, `config/mcp_config.json`, and the skill folders into that profile, so `~/.gemini/config/hooks.json` is never read (confirmed in T3 Code 0.1.16's code). `install` therefore writes the same `marimo` entry into `hooks.json` of every profile that has a `config/` folder. A profile created after `install` has no hooks until you run `install` again. A profile `hooks.json` that is a symlink is left alone, since T3 Code may manage it. T3 Code stops using Antigravity text generation for a profile that has hooks or MCP configuration.
+
+ Because agy blocks on hooks, only the 4 events needed for state tracking are registered (10-second timeout), passing the event name as an argument:
 
 ```json
 {
@@ -413,11 +417,13 @@ See [Requirements](../README.md#requirements) for minimum tool versions.
 | Claude Code | VS Code extension / Linux | Not tested | statusLine behavior and Linux untested |
 | Claude Code | Cloud sessions / Cowork | Unsupported | Local `settings.json` hooks do not fire |
 | **Codex** | macOS desktop app / CLI | Tested | State, titles, context, jumping, and usage limits verified after `/hooks` trust |
+| Codex | macOS T3 Code 0.1.16 | Not tested | Shows conversations whose `originator` is `T3 Code` |
 | Codex | Windows CLI | Partly tested | Hooks, state updates, and app icon verified (subject to path rules) |
 | **Hermes Agent** | Windows Discord gateway | Partly tested | Working→Done, background-review filtering, and Discord jumping verified (Waiting/Error/CLI untested) |
 | **OpenCode** | macOS terminal v2 | Partly tested | `--standalone` and TUI+service flows, permissions, questions, interrupts, errors, subagents, Ghostty jump verified |
 | OpenCode | Windows v2 TUI / v1 app | Not tested / Unsupported | Windows untested; v1 lacks v2 plugin API |
 | **Antigravity** | macOS agy 1.5.8 CLI / Gemini app | Partly tested | State transitions, summaries, token counts, jumping, subagents, delegation filtering verified (interrupts/errors untested) |
+| Antigravity | macOS T3 Code 0.1.16 | Not tested | Shows sessions through hooks registered in T3 Code's profile `hooks.json` |
 | Antigravity | Windows | Not tested | Untested |
 
 <details>
@@ -585,7 +591,8 @@ Covers Claude Code (see per-tool sections below for others):
 <summary>Codex auto-review handling, client filtering, and side chats</summary>
 
 - **`auto_review`**: When the rollout's last `turn_context` has `approvals_reviewer: "auto_review"`, `PermissionRequest` keeps the session Working (confirmed pre-review firing in codex-cli 0.177). Also cached on `UserPromptSubmit` in `auto_review` in case embedded images push `turn_context` past the 4 MB tail window (`request_permissions` remains Waiting).
-- **Client filtering**: Creates state files only when rollout `session_meta.originator` is a user client (`Codex Desktop`, `codex-tui`, `codex_vscode`) and `thread_source` is `user` or absent (undocumented, verified locally).
+- **Client filtering**: Creates state files only when rollout `session_meta.originator` is a user client (`Codex Desktop`, `codex-tui`, `codex_vscode`, `T3 Code`) and `thread_source` is `user` or absent (undocumented, verified locally).
+  - T3 Code's internal review conversations also have the `T3 Code` originator, but are excluded because their `thread_source` is `guardian_review`.
   - Excludes programmatic runs (`codex_exec`, `codex-async-bridge`, `Claude Code`) and rollout-less background suggestion tasks (`cwd: /`, `~/.codex/ambient-suggestions`).
   - Excludes `tui_side_chat`, `subagent`, and `guardian_review` via `thread_source` (0.177; absent in 0.159.3), storing side chat titles as `side_chat_title` on the `forked_from_id` parent.
   - Hooks arriving before rollout creation or >64 KB header do not create files; existing files survive `SessionEnd` lacking `transcript_path`. Account-wide usage limits are still recorded from excluded rollouts.
@@ -696,7 +703,8 @@ Registered hooks in `~/.gemini/config/hooks.json` invoke `marimo-hook antigravit
 
 - **macOS general**: Reads `__CFBundleIdentifier`; if absent (e.g., Codex desktop app), walks ancestor processes to the outermost non-`LSBackgroundOnly` app's `Info.plist`. Remaining unknown Codex sessions with `originator == "Codex Desktop"` map to `com.openai.codex`.
 - **Claude desktop (Code tab)**: Records `CLAUDE_CODE_HOST_SESSION_ID` (`local_` + up to 64 alphanumerics/hyphens) as `desktop_session` for `claude://code/continue?session=` (undocumented; falls back to focusing app).
-- **T3 Code (Claude Code threads)**: Records `T3CODE_THREAD_ID` (`__CFBundleIdentifier=com.t3tools.t3code`, confirmed on T3 Code 0.1.16) and `userdata/environment-id` as `t3_thread` for `t3code://threads/<env>/<thread>` (undocumented; Claude Code only because Codex shares provider sessions across threads).
+- **T3 Code (Claude Code, agy, and Codex threads)**: For Claude Code and agy, records `T3CODE_THREAD_ID` (`__CFBundleIdentifier=com.t3tools.t3code`, confirmed on T3 Code 0.1.16) and `userdata/environment-id` as `t3_thread` for `t3code://threads/<env>/<thread>` (undocumented). Codex shares one app-server across threads, so the environment cannot tell its thread; when the row is clicked, marimo opens T3 Code's state database (`userdata/statev2.sqlite`, undocumented schema) read-only and looks up the thread holding the Codex conversation id.
+  - Child threads that T3 Code creates (for example with `delegate_task`) get a `T3CODE_THREAD_ID` shaped like `thread:delegated-task:…` or `thread:subagent:…` instead of a UUID (undocumented). Because the parent thread's row already shows it is working, Claude Code and agy conversations with such an id get no row. Codex children are already excluded because their rollout's `thread_source` is `subagent`.
 
 ### Click-through
 

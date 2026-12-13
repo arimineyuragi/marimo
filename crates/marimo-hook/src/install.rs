@@ -353,24 +353,31 @@ fn antigravity_reload_note(lang: Lang) -> &'static str {
     )
 }
 
-// agy の共通の設定のフォルダ（~/.gemini/config）が無ければ Antigravity は入っていないものとして、何も表示しない。
-// 利用者ごとの hooks.json がこのフォルダにあることは、agy の変更履歴と、agy の実行ファイルに書かれた既定の
-// パス（~/.gemini/config/hooks.json）による。
+// agy の共通の設定のフォルダ（~/.gemini/config）も T3 Code の agy のプロファイルも無ければ、Antigravity は
+// 入っていないものとして、何も表示しない。利用者ごとの hooks.json がこのフォルダにあることは、agy の変更履歴と、
+// agy の実行ファイルに書かれた既定のパス（~/.gemini/config/hooks.json）による。
+// 一つの hooks.json が読めなくても、ほかの hooks.json は続けて処理し、最後にまとめて失敗を返す。
 fn antigravity(mode: &Mode, opts: &Options, exe: &Path, lang: Lang) -> Result<(), String> {
-    let Some(dir) = user_home()
+    let common = user_home()
         .map(|h| h.join(".gemini").join("config"))
         .filter(|d| d.is_dir())
-    else {
+        .map(|d| (d.join("hooks.json"), true));
+    let targets: Vec<(PathBuf, bool)> = common
+        .into_iter()
+        .chain(
+            t3code_agy_config_dirs()
+                .into_iter()
+                .map(|d| (d.join("hooks.json"), false)),
+        )
+        .collect();
+    if targets.is_empty() {
         return Ok(());
-    };
-    let path = dir.join("hooks.json");
+    }
     let mut out = String::from("\nAntigravity\n");
     if opts.dry_run {
         out += dry_run_note(lang);
     }
-    out += &settings_file_line(&path, lang);
-    match mode {
-        // 取り除くときは書く文字列を使わないので、パスを引用なしで書けなくても先へ進める。
+    let command = match mode {
         Mode::Install => {
             let Some(command) =
                 settings_edit::antigravity_hook_command(&exe.to_string_lossy(), cfg!(windows))
@@ -379,40 +386,113 @@ fn antigravity(mode: &Mode, opts: &Options, exe: &Path, lang: Lang) -> Result<()
                 print(&out);
                 return Ok(());
             };
-            let original = read_settings(&path, true, lang)?;
+            Some(command)
+        }
+        // 取り除くときは書く文字列を使わないので、パスを引用なしで書けなくても先へ進める。
+        Mode::Uninstall => None,
+    };
+    let mut wrote = false;
+    let mut errors = Vec::new();
+    for (path, follow_link) in &targets {
+        out += &settings_file_line(path, lang);
+        if !follow_link && fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink()) {
+            out += lang.pick(
+                "hooks.json がシンボリックリンクで、T3 Code が管理している場合があるので、触れていません。\n",
+                "Left untouched: hooks.json is a symbolic link, which T3 Code may manage.\n",
+            );
+            continue;
+        }
+        match antigravity_hooks_file(path, command.as_deref(), opts.dry_run, lang) {
+            Ok((text, changed)) => {
+                out += &text;
+                wrote |= changed;
+            }
+            Err(e) if targets.len() > 1 => errors.push(format!("{}: {e}", path.display())),
+            Err(e) => errors.push(e),
+        }
+    }
+    if wrote {
+        out += antigravity_reload_note(lang);
+    }
+    print(&out);
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors.join("\n"))
+    }
+}
+
+// command が Some なら marimo の項目を登録し、None なら取り除く。返す bool は、登録のために hooks.json を
+// 書き換えた（dry-run では書き換える）か。
+fn antigravity_hooks_file(
+    path: &Path,
+    command: Option<&str>,
+    dry_run: bool,
+    lang: Lang,
+) -> Result<(String, bool), String> {
+    let mut out = String::new();
+    match command {
+        Some(command) => {
+            let original = read_settings(path, true, lang)?;
             let mut file = original
                 .as_ref()
                 .map_or_else(|| Value::Object(Default::default()), |s| s.value.clone());
-            if settings_edit::install_antigravity(&mut file, &command, lang)? {
-                out += &hooks_line(Label::Add, &[settings_edit::ANTIGRAVITY_HOOK_NAME], lang);
-                out += &commit(
-                    &path,
-                    opts.dry_run,
-                    original.as_ref().map(|s| s.bytes.as_slice()),
-                    &file,
-                    lang,
-                )?;
-                out += antigravity_reload_note(lang);
-            } else {
+            if !settings_edit::install_antigravity(&mut file, command, lang)? {
                 out += already_installed(lang);
+                return Ok((out, false));
             }
+            out += &hooks_line(Label::Add, &[settings_edit::ANTIGRAVITY_HOOK_NAME], lang);
+            out += &commit(
+                path,
+                dry_run,
+                original.as_ref().map(|s| s.bytes.as_slice()),
+                &file,
+                lang,
+            )?;
+            Ok((out, true))
         }
-        Mode::Uninstall => match read_settings(&path, false, lang)? {
-            None => out += &nothing_to_remove("hooks.json", lang),
-            Some(original) => {
-                let mut file = original.value.clone();
-                let removed = settings_edit::uninstall_antigravity(&mut file, lang)?;
-                out += &hooks_line(Label::Remove, &removed, lang);
-                if removed.is_empty() {
-                    out += not_registered(lang);
-                } else {
-                    out += &commit(&path, opts.dry_run, Some(&original.bytes), &file, lang)?;
+        None => {
+            match read_settings(path, false, lang)? {
+                None => out += &nothing_to_remove("hooks.json", lang),
+                Some(original) => {
+                    let mut file = original.value.clone();
+                    let removed = settings_edit::uninstall_antigravity(&mut file, lang)?;
+                    out += &hooks_line(Label::Remove, &removed, lang);
+                    if removed.is_empty() {
+                        out += not_registered(lang);
+                    } else {
+                        out += &commit(path, dry_run, Some(&original.bytes), &file, lang)?;
+                    }
                 }
             }
-        },
+            Ok((out, false))
+        }
     }
-    print(&out);
-    Ok(())
+}
+
+// T3 Code は agy を `agy acp --gemini-dir <T3CODE_HOME>/userdata/providers/antigravity/<プロファイル>/` で起動し、
+// agy はフックをそのフォルダの config/hooks.json から読む。T3 Code は ~/.gemini から AGENTS.md や
+// config/mcp_config.json などをリンクするが、hooks.json はリンクしないので、プロファイルごとに登録する。
+// プロファイルは T3 Code が作るため、install の後に作られたプロファイルには、install をもう一度実行するまで
+// フックが無い。また T3 Code は、フックか MCP の設定があるプロファイルでは Antigravity による文章の生成を
+// 使わない（T3 Code 自身の判定）ので、登録するとそのプロファイルではこの機能が止まる。
+// config/ が無いプロファイルは T3 Code が作り終えていないものとみなして触れない。
+fn t3code_agy_config_dirs() -> Vec<PathBuf> {
+    let Some(root) = marimo_core::paths::t3code_home()
+        .map(|h| h.join("userdata").join("providers").join("antigravity"))
+    else {
+        return Vec::new();
+    };
+    let Ok(entries) = fs::read_dir(&root) else {
+        return Vec::new();
+    };
+    let mut dirs: Vec<PathBuf> = entries
+        .filter_map(Result::ok)
+        .map(|e| e.path().join("config"))
+        .filter(|d| d.is_dir())
+        .collect();
+    dirs.sort();
+    dirs
 }
 
 fn parse_args(args: &[OsString], lang: Lang) -> Result<Options, String> {

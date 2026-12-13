@@ -239,13 +239,15 @@ impl SessionMeta {
 
     /// 利用者が自分で開いたクライアントで、自分で始めた会話かを判断する。macOS と Windows のローカルの rollout で、
     /// デスクトップアプリが "Codex Desktop" を、端末の Codex CLI が "codex-tui" を、VS Code の拡張機能が
-    /// "codex_vscode" を書くことを確認した。`codex exec`（"codex_exec"）や、Claude Code から作業を任された
-    /// codex-async（"codex-async-bridge"）と Codex プラグイン（"Claude Code"）のように、プログラムから始めた
-    /// 会話はここに入らない。サイドチャットは利用者が開くが、元の会話の画面の中で動くので、行を分けない。
+    /// "codex_vscode" を書くことを確認した。macOS の T3 Code（0.1.16）のスレッドの会話は "T3 Code" を書き、
+    /// T3 Code が内部で始めるレビューの会話も同じ originator を書くが、thread_source が "guardian_review" なので
+    /// 除かれる。`codex exec`（"codex_exec"）や、Claude Code から作業を任された codex-async（"codex-async-bridge"）と
+    /// Codex プラグイン（"Claude Code"）のように、プログラムから始めた会話はここに入らない。サイドチャットは
+    /// 利用者が開くが、元の会話の画面の中で動くので、行を分けない。
     pub fn started_by_hand(&self) -> bool {
         matches!(
             self.originator.as_str(),
-            "Codex Desktop" | "codex-tui" | "codex_vscode"
+            "Codex Desktop" | "codex-tui" | "codex_vscode" | "T3 Code"
         ) && self.thread_source.as_deref().is_none_or(|s| s == "user")
     }
 }
@@ -508,6 +510,14 @@ mod tests {
             (
                 vec![meta("codex-tui", Some("subagent"), 10)],
                 Some(("codex-tui", false)),
+            ),
+            (
+                vec![meta("T3 Code", Some("user"), 20_000)],
+                Some(("T3 Code", true)),
+            ),
+            (
+                vec![meta("T3 Code", Some("guardian_review"), 10)],
+                Some(("T3 Code", false)),
             ),
             (
                 vec![meta("codex-async-bridge", None, 20_000)],

@@ -138,6 +138,14 @@ pub fn user_home() -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
+/// T3 Code のデータのフォルダ。`t3 --help` の --base-dir の説明にある T3CODE_HOME で、既定は ~/.t3 である。
+pub fn t3code_home() -> Option<PathBuf> {
+    match env::var_os("T3CODE_HOME").filter(|v| !v.is_empty()) {
+        Some(dir) => Some(PathBuf::from(dir)),
+        None => Some(user_home()?.join(".t3")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

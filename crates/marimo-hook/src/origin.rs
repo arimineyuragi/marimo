@@ -1,5 +1,4 @@
 use std::env;
-use std::path::PathBuf;
 
 use marimo_core::{Origin, T3Thread};
 
@@ -45,21 +44,25 @@ fn ghostty_clue() -> Option<String> {
 
 // T3 Code（0.1.16）のスレッドで動く Claude Code の環境には T3CODE_THREAD_ID と
 // __CFBundleIdentifier=com.t3tools.t3code が入る（実機で確認した）。スレッドを開く URL には環境の id も
-// 要るが、それを持つ環境変数は無いので、T3 Code がデータのフォルダに置くファイルから読む。フォルダは
-// `t3 --help` の --base-dir の説明にある T3CODE_HOME で、既定は ~/.t3 である。ファイルの値が、T3 Code の
-// 画面の経路 /<環境の id>/<スレッドの id> の環境の id と同じであることを確認してある。
+// 要るが、それを持つ環境変数は無いので、T3 Code がデータのフォルダに置くファイルから読む。ファイルの値が、
+// T3 Code の画面の経路 /<環境の id>/<スレッドの id> の環境の id と同じであることを確認してある。
 fn t3_thread() -> Option<T3Thread> {
     let thread_id = var("T3CODE_THREAD_ID")?;
-    let base = match var("T3CODE_HOME") {
-        Some(dir) => PathBuf::from(dir),
-        None => marimo_core::paths::user_home()?.join(".t3"),
-    };
+    let base = marimo_core::paths::t3code_home()?;
     let environment_id = std::fs::read_to_string(base.join("userdata/environment-id")).ok()?;
     let environment_id = environment_id.trim();
     (!environment_id.is_empty()).then(|| T3Thread {
         environment_id: environment_id.to_owned(),
         thread_id,
     })
+}
+
+/// T3 Code が別のスレッドから作った子のスレッドで動いているか。T3 Code は利用者が開いたスレッドに UUID を、
+/// delegate_task などで作った子のスレッドに `thread:delegated-task:…` や `thread:subagent:…` の形の id を
+/// 振り、子のスレッドで動かす CLI の T3CODE_THREAD_ID にもその id を入れる（T3 Code 0.1.16 の状態の記録と
+/// プロセスの環境で確認した。形は公開の仕様ではない）。子を任せた親のスレッドの行が作業中を示すので、子は並べない。
+pub fn t3_child_thread() -> bool {
+    var("T3CODE_THREAD_ID").is_some_and(|id| id.starts_with("thread:"))
 }
 
 fn var(name: &str) -> Option<String> {
