@@ -87,7 +87,7 @@ What the panel can show, and where clicking a session takes you, differ by tool.
 | Item | Claude Code | Codex | Hermes Agent | OpenCode | Antigravity |
 | --- | --- | --- | --- | --- | --- |
 | Title | Session title | Session title | Discord channel name or `DM` | Session title | Session title (not in the CLI) |
-| Context usage | A percentage in the CLI; a token count in the Code tab of the desktop app | Percentage | Percentage (token count if the limit is unknown) | Percentage (token count if the limit is unknown) | Token count |
+| Context usage | Percentage (in the Code tab of the desktop app and in T3 Code, a token count until the first tool use, or with older Claude Code versions) | Percentage | Percentage (token count if the limit is unknown) | Percentage (token count if the limit is unknown) | Token count |
 | Waiting | Shown | Shown | Shown | Shown | Shown |
 | Usage limits | 5 hours / 7 days | The windows Codex reports | Not shown | Not shown | 5 hours / 7 days |
 | Clicking a session opens | The terminal, or the conversation in the desktop app | The terminal, or the conversation in the desktop app | The Discord channel | The terminal | The terminal, or the conversation in the desktop app |

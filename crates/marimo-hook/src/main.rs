@@ -212,6 +212,7 @@ fn hook(provider: Provider) -> Result<(), String> {
         // 届くフックもあるので、手で始めたと分かって既に作った行は残す。
         only_existing: provider == Provider::Codex && meta.is_none(),
         auto_review,
+        auto_compact_window: auto_compact_window(),
         ..store::HookExtras::default()
     };
     let side_chat = meta.as_ref().and_then(|m| m.side_chat_of());
@@ -220,6 +221,17 @@ fn hook(provider: Provider) -> Result<(), String> {
             .map_err(|e| format!("write failed: {e}"))?;
     }
     store::apply_hook(&home, &parsed, &extras).map_err(|e| format!("write failed: {e}"))
+}
+
+// Claude Code の statusLine の used_percentage は、この環境変数があるとモデルの上限ではなくこの値に対する
+// 割合になる。settings.json の env に書いた値はフックの環境にも入るので、会話ログから出す % もこれにそろえる。
+fn auto_compact_window() -> Option<u64> {
+    std::env::var("CLAUDE_CODE_AUTO_COMPACT_WINDOW")
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
+        .filter(|w| *w > 0)
 }
 
 // Windows で祖先をたどるには全プロセスの一覧を取るので、ターンの始まりと、まだ記録の無い行でだけ調べる。

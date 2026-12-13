@@ -114,10 +114,10 @@ export function renderPanel(
   let children: HTMLElement[];
   if (collapsed) children = [el("div", "empty", t("パネルを隠しています", "Panel hidden"))];
   else {
-    const today = todayChildren(plan, icons, now, actions, todayOpen, view.numbers);
+    const today = todayChildren(plan, icons, now, actions, todayOpen, view);
     children = isEmpty(plan)
       ? [el("div", "empty", t("進行中のセッションはありません", "No active sessions")), ...today]
-      : [...plan.rows.map((s) => renderRow(s, plan.read.has(sessionKey(s)), icons, now, actions, view.numbers)), ...today];
+      : [...plan.rows.map((s) => renderRow(s, plan.read.has(sessionKey(s)), icons, now, actions, view)), ...today];
   }
   // 描き直すたびに行を作り直すので、何もしなければスクロールの位置が一番上へ戻ってしまう。行が減って
   // 届かなくなった位置は、ブラウザが一番下へ詰める。
@@ -133,6 +133,9 @@ export function onScrollbar(e: MouseEvent): boolean {
   return target instanceof HTMLElement && target.classList.contains("row-scroll") && e.offsetX >= target.clientWidth;
 }
 
+/** 行のコンテキスト使用率の出し方を決める表示の設定。 */
+type ContextView = Pick<PanelView, "numbers" | "contextUnit">;
+
 // 折りたたんだ既読の完了とエラーは 1 行の件数にまとめ、押すとその下に既読の行と同じ薄さで並べる。もう既読なので
 // 既読にするボタンは出さない。
 function todayChildren(
@@ -141,7 +144,7 @@ function todayChildren(
   now: number,
   actions: RowActions,
   open: boolean,
-  numbers: boolean,
+  context: ContextView,
 ): HTMLElement[] {
   if (plan.today.length === 0) return [];
   const line = el("div", "today-line");
@@ -161,7 +164,7 @@ function todayChildren(
     actions.toggleToday();
   });
   if (!open) return [line];
-  return [line, ...plan.today.map((s) => renderRow(s, true, icons, now, actions, numbers))];
+  return [line, ...plan.today.map((s) => renderRow(s, true, icons, now, actions, context))];
 }
 
 // 状態は点ではなく、行の左から右へ薄れていく色で示す。文字を読まなくても、視界の端で何色の行が何本あるかが分かる。
@@ -177,7 +180,7 @@ function renderRow(
   icons: AppIcons,
   now: number,
   actions: RowActions,
-  numbers: boolean,
+  context: ContextView,
 ): HTMLElement {
   const compact = s.status === "working";
   const classes = ["row", `s-${s.status}`];
@@ -200,7 +203,7 @@ function renderRow(
     // 作業中の行は更新が続くので「今」が並ぶだけになる。時間は 1 分以上止まったときにだけ出し、止まっていることを示す。
     if (now - s.updated_at < 60_000) row.classList.add("fresh");
     else row.append(renderAge(s.updated_at, now));
-    row.append(renderContext(s, numbers));
+    row.append(renderContext(s, context));
     return row;
   }
   const names = el("span", "names");
@@ -210,7 +213,7 @@ function renderRow(
   // 名前とコンテキスト使用率は 1 段目の中だけで並べ、グリッドの右の列に入れない。右の列に入れると、使用率の数値で
   // 広がった列の分だけ、2 段目の要約まで狭くなる。2 段目の右には経過時間しか無い。
   const head = el("div", "row-head");
-  head.append(names, renderContext(s, numbers));
+  head.append(names, renderContext(s, context));
   row.append(
     head,
     providerMarker(provider, icons),
@@ -296,8 +299,21 @@ function providerMarker(provider: Provider, icons: AppIcons): HTMLElement {
 
 // % が分かるときはバー、上限が分からずトークン数だけのときは数値だけを出し、見分けられるようにする。
 // % の数字はバーと重複するので、numbers を選んだときだけバーの横に出し、それ以外はツールチップに任せる。
-function renderContext(s: SessionState, numbers: boolean): HTMLElement {
+// 単位に tokens を選んだときは、% が分かってもトークン数を出し、% はツールチップに任せる。
+function renderContext(s: SessionState, { numbers, contextUnit }: ContextView): HTMLElement {
   const ctx = s.context;
+  if (ctx?.total_input_tokens != null && (contextUnit === "tokens" || ctx.used_percentage == null)) {
+    const tokens = el("span", "ctx-tokens", formatTokens(ctx.total_input_tokens));
+    const count = ctx.total_input_tokens.toLocaleString();
+    tokens.dataset.tip =
+      ctx.used_percentage != null
+        ? contextParts(ctx).join("\n")
+        : t(
+            `コンテキスト ${count} トークン（上限が不明なため % は表示していません）`,
+            `Context ${count} tokens (limit unknown, so no %)`,
+          );
+    return tokens;
+  }
   if (ctx?.used_percentage != null) {
     const pct = Math.max(0, Math.min(100, ctx.used_percentage));
     const wrap = el("span", "ctx");
@@ -309,15 +325,6 @@ function renderContext(s: SessionState, numbers: boolean): HTMLElement {
     wrap.append(bar);
     if (numbers) wrap.append(el("span", "ctx-label", `${Math.round(pct)}%`));
     return wrap;
-  }
-  if (ctx?.total_input_tokens != null) {
-    const tokens = el("span", "ctx-tokens", formatTokens(ctx.total_input_tokens));
-    const count = ctx.total_input_tokens.toLocaleString();
-    tokens.dataset.tip = t(
-      `コンテキスト ${count} トークン（上限が不明なため % は表示していません）`,
-      `Context ${count} tokens (limit unknown, so no %)`,
-    );
-    return tokens;
   }
   return el("span", "ctx-none");
 }

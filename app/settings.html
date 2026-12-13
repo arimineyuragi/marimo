@@ -35,6 +35,11 @@
             <p class="hint" data-en="Shows context usage and usage limit percentages.">コンテキスト使用率と利用制限の数値を表示します。</p>
             <label class="check"><input type="checkbox" name="show_projection" /><span data-en="Show projected usage limits">利用制限の見込みを表示</span></label>
           </div>
+          <h2 class="group" data-en="Context usage">コンテキスト使用率</h2>
+          <div class="radio-list">
+            <label><input type="radio" name="context_unit" value="percent" /><span><span class="what" data-en="Percentage">パーセント</span><span class="why" data-en="A bar, or a token count when the limit is unknown">バーで表示し、上限が分からないときはトークン数</span></span></label>
+            <label><input type="radio" name="context_unit" value="tokens" /><span><span class="what" data-en="Token count">トークン数</span><span class="why" data-en="Token count even when the percentage is known">パーセントが分かるときもトークン数</span></span></label>
+          </div>
           <h2 class="group" data-en="Sort order">並べ方</h2>
           <div class="radio-list">
             <label><input type="radio" name="row_order" value="started" /><span><span class="what" data-en="Start time">開始順</span><span class="why" data-en="Most recently started first">始まった時刻の新しい順</span></span></label>

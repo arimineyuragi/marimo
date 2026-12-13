@@ -26,6 +26,8 @@ fn run_with_env(home: &Path, args: &[&str], stdin: &[u8], envs: &[(&str, &str)])
         .env_remove("__CFBundleIdentifier")
         .env_remove("GHOSTTY_RESOURCES_DIR")
         .env_remove("T3CODE_THREAD_ID")
+        // Claude Code の中で走らせると、利用者の settings.json の env にある値が入ってくる。
+        .env_remove("CLAUDE_CODE_AUTO_COMPACT_WINDOW")
         .envs(envs.iter().copied())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())

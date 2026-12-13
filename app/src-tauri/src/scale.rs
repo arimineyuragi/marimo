@@ -112,6 +112,34 @@ impl RowOrder {
     }
 }
 
+/// セッションの行のコンテキスト使用率の出し方。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ContextUnit {
+    /// % が分かればバーで、分からなければトークン数で出す。
+    #[default]
+    Percent,
+    /// % が分かってもトークン数で出す。
+    Tokens,
+}
+
+impl ContextUnit {
+    fn parse(s: &str) -> Option<Self> {
+        match s {
+            "percent" => Some(Self::Percent),
+            "tokens" => Some(Self::Tokens),
+            _ => None,
+        }
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Percent => "percent",
+            Self::Tokens => "tokens",
+        }
+    }
+}
+
 /// 自動で消すまでの秒数の上限。手で書いた極端な値で吹き出しが事実上消えなくならないよう、1 時間に収める。
 pub const MAX_BUBBLE_SECONDS: u32 = 3600;
 
@@ -166,8 +194,8 @@ impl Default for UsageTools {
     }
 }
 
-/// 立ち絵の有無、行の出し方、並べ方、地の不透明度、パネルの倍率、状態の色の濃さ、数値の出し方、隠すときに利用制限の欄を
-/// 残すかはどれも独立に選べる。
+/// 立ち絵の有無、行の出し方、並べ方、地の不透明度、パネルの倍率、状態の色の濃さ、数値の出し方、コンテキスト使用率の
+/// 単位、隠すときに利用制限の欄を残すかはどれも独立に選べる。
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct PanelDisplay {
     pub show_character: bool,
@@ -183,6 +211,8 @@ pub struct PanelDisplay {
     /// コンテキスト使用率と利用制限の数値を、ツールチップだけでなくバーの横にも出す。
     #[serde(default)]
     pub show_numbers: bool,
+    #[serde(default)]
+    pub context_unit: ContextUnit,
     /// パネルを隠すときも、立ち絵の有無によらず利用制限の欄を残す。
     #[serde(default)]
     pub hide_keeps_limits: bool,
@@ -233,6 +263,7 @@ impl Default for PanelDisplay {
             panel_scale: DEFAULT_PANEL_SCALE,
             tint_strength: DEFAULT_TINT,
             show_numbers: false,
+            context_unit: ContextUnit::Percent,
             hide_keeps_limits: false,
             show_projection: true,
         }
@@ -306,6 +337,12 @@ struct Display {
     tint_strength: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     show_numbers: Option<serde_json::Value>,
+    #[serde(
+        default,
+        deserialize_with = "lenient",
+        skip_serializing_if = "Option::is_none"
+    )]
+    context_unit: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     hide_keeps_limits: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -437,6 +474,7 @@ pub fn load_panel_display(home: &MarimoHome) -> Option<PanelDisplay> {
     let panel_scale = d.panel_scale.as_ref().and_then(serde_json::Value::as_f64);
     let tint = d.tint_strength.as_ref().and_then(serde_json::Value::as_f64);
     let numbers = d.show_numbers.as_ref().and_then(serde_json::Value::as_bool);
+    let unit = d.context_unit.as_deref().and_then(ContextUnit::parse);
     let keeps_limits = d
         .hide_keeps_limits
         .as_ref()
@@ -453,6 +491,7 @@ pub fn load_panel_display(home: &MarimoHome) -> Option<PanelDisplay> {
         && panel_scale.is_none()
         && tint.is_none()
         && numbers.is_none()
+        && unit.is_none()
         && keeps_limits.is_none()
         && projection.is_none()
         && legacy.is_none()
@@ -468,6 +507,7 @@ pub fn load_panel_display(home: &MarimoHome) -> Option<PanelDisplay> {
         panel_scale: panel_scale.map_or(DEFAULT_PANEL_SCALE, clamp_panel_scale),
         tint_strength: tint.map_or(DEFAULT_TINT, clamp_tint),
         show_numbers: numbers.unwrap_or(false),
+        context_unit: unit.unwrap_or_default(),
         hide_keeps_limits: keeps_limits.unwrap_or(false),
         show_projection: projection.unwrap_or(true),
     })
@@ -482,6 +522,7 @@ pub fn save_panel_display(home: &MarimoHome, display: PanelDisplay) -> io::Resul
         d.panel_scale = Some(clamp_panel_scale(display.panel_scale).into());
         d.tint_strength = Some(clamp_tint(display.tint_strength).into());
         d.show_numbers = Some(display.show_numbers.into());
+        d.context_unit = Some(display.context_unit.as_str().to_owned());
         d.hide_keeps_limits = Some(display.hide_keeps_limits.into());
         d.show_projection = Some(display.show_projection.into());
         d.panel_mode = None;
@@ -872,7 +913,7 @@ mod tests {
             serde_json::from_slice(&fs::read(home.display_file()).unwrap()).unwrap();
         assert_eq!(
             saved,
-            serde_json::json!({"scale": 1.3, "show_character": true, "panel_style": "detail", "row_order": "status", "panel_opacity": 0.8, "panel_scale": 1.0, "tint_strength": 1.0, "show_numbers": false, "hide_keeps_limits": false, "show_projection": true, "future_key": [1]})
+            serde_json::json!({"scale": 1.3, "show_character": true, "panel_style": "detail", "row_order": "status", "panel_opacity": 0.8, "panel_scale": 1.0, "tint_strength": 1.0, "show_numbers": false, "context_unit": "percent", "hide_keeps_limits": false, "show_projection": true, "future_key": [1]})
         );
     }
 
