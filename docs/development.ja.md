@@ -311,7 +311,7 @@ marimo は、対応しているツールの作業を一切妨げないことを�
 ### marimo が読むもの
 
 - **フックの入力** セッションの ID、作業フォルダ、イベント名、ツール名とその引数、応答の最後の文章、通知の種類、エラーの種類、会話ログのパスなど。
-- **フックの環境** どのアプリから起動されたかを知るための環境変数 `__CFBundleIdentifier` と `TERM_PROGRAM`、デスクトップアプリの Code タブの会話の id を表す `CLAUDE_CODE_HOST_SESSION_ID`、祖先のプロセスのターミナルの装置名。macOS で `__CFBundleIdentifier` が無いときは、セッションの開始時とプロンプトの送信時に、祖先のプロセスの実行ファイルのパスと、それを含むアプリの `Info.plist` も読みます。Windows では、これに加えて、Claude Code か Codex が動作しているコンソールのウィンドウのハンドルと、祖先のプロセスのプロセス ID、起動時刻、実行ファイルのパスを状態ファイルに記録します。いずれもパネルのセッションを押して移動するときに使用します。Hermes と OpenCode のセッションでは、フックの祖先が会話のウィンドウではないため、これらを読みません。
+- **フックの環境** どのアプリから起動されたかを知るための環境変数 `__CFBundleIdentifier` と `TERM_PROGRAM`、デスクトップアプリの Code タブの会話の id を表す `CLAUDE_CODE_HOST_SESSION_ID`、T3 Code のスレッドの id を表す `T3CODE_THREAD_ID`、祖先のプロセスのターミナルの装置名。`T3CODE_THREAD_ID` があるときは、T3 Code のデータのフォルダ（環境変数 `T3CODE_HOME`、無ければ `~/.t3`）にある `userdata/environment-id` も読みます。macOS で `__CFBundleIdentifier` が無いときは、セッションの開始時とプロンプトの送信時に、祖先のプロセスの実行ファイルのパスと、それを含むアプリの `Info.plist` も読みます。Windows では、これに加えて、Claude Code か Codex が動作しているコンソールのウィンドウのハンドルと、祖先のプロセスのプロセス ID、起動時刻、実行ファイルのパスを状態ファイルに記録します。いずれもパネルのセッションを押して移動するときに使用します。Hermes と OpenCode のセッションでは、フックの祖先が会話のウィンドウではないため、これらを読みません。
 - **作業フォルダの `.git`** 作業フォルダから上へたどって `.git` を検索し、リポジトリの名前を決定します。`.git` がファイルのとき（git worktree など）は、その中の `gitdir:` の行のみを読みます。git のコマンドは実行しません。作業フォルダが変わったときと、リポジトリ名がまだ分からないときのみ調べます。
 - **会話ログ** PostToolUse と Stop のときに、会話ログの末尾から最大 4 MB を読み、最後の応答のトークン数と、読んだ範囲にあるチャットのタイトルのみを取り出します。コンテキスト使用率とタイトルを表示するためです。
 - **Codex の rollout と session_index.jsonl** Codex のセッションでは、rollout の末尾から最大 4 MB を読んで最後の `token_count` のトークン数と利用制限のみを取り出し、`session_index.jsonl` の末尾から最大 512 KB を読んでそのセッションのタイトルのみを取り出します。利用者が自分で始めた会話かを区別するため、フックが届くたびに rollout の先頭から最大 64 KB を読み、最初の行の `originator` と `thread_source` のみを取り出します。Codex の `auth.json` と `config.toml` は読みません。
@@ -684,6 +684,8 @@ agy のフック（`install` が `~/.gemini/config/hooks.json` に登録する�
 macOS のフックは、どのアプリから起動されたかを環境変数 `__CFBundleIdentifier` で取得します。Codex のデスクトップアプリから動作するセッションのように、この変数が無いときは、セッションの開始時とプロンプトの送信時、およびセッションの状態ファイルを作るときに、フックの祖先のプロセスを近い順にたどります。アプリの中にある実行ファイルが見つかれば、それを含む一番外側のアプリの `Info.plist` から bundle id を読んで記録します。Claude Code の CLI を含む claude.app のように、前面に表示できないアプリ（`Info.plist` に `LSBackgroundOnly` を持つもの）は飛ばして、その先の祖先を検索します。それでもアプリが分からない Codex のセッションでは、rollout の先頭の `session_meta` にある `originator` が `Codex Desktop` なら、Codex のデスクトップアプリ（`com.openai.codex`）から始めた会話として記録します。この値は Codex の文書に無く、ローカルの rollout で確認したものです。
 
 デスクトップアプリの Code タブから動作する Claude Code の CLI の環境には、`CLAUDE_CODE_HOST_SESSION_ID` が入っています。値は `local_` で始まるアプリの中の会話の id で、アプリが `~/Library/Application Support/Claude/claude-code-sessions` に置く会話の記録の `sessionId` と同じであることを確認しています。フックはこれを `desktop_session` として記録し、パネルのセッションを押したときに `claude://code/continue?session=` に渡します。この変数も Claude Code の文書に無いため、値が無いか形が異なるとき（`local_` に英数字とハイフンが 64 文字までのもの以外）は、アプリを前面に表示するのみにします。
+
+T3 Code のスレッドで動作する Claude Code の CLI の環境には、`T3CODE_THREAD_ID` と `__CFBundleIdentifier=com.t3tools.t3code` が入っています（T3 Code 0.1.16 で確認）。T3 Code は `t3code://threads/<環境の id>/<スレッドの id>` の URL を受け取ると、画面をそのスレッドへ移してウィンドウを前面に表示します。環境の id を持つ環境変数は無いため、フックは T3 Code のデータのフォルダの `userdata/environment-id` から読み、二つの id を `t3_thread` として記録します。この URL と環境変数は T3 Code の文書に無く、アプリ内のコードとローカルの環境で確認したものです。どちらかの id が無いか、英数字とハイフンが 64 文字までの形でないときは、アプリを前面に表示するのみにします。スレッドの URL を使用するのは Claude Code のセッションに限ります。T3 Code の状態の記録では、Codex は複数のスレッドが一つの provider session を共有していて、Codex のフックの環境にスレッドごとの id が入ることを確認できていないためです。
 
 ### クリックの透過
 

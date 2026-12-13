@@ -1,6 +1,7 @@
 use std::env;
+use std::path::PathBuf;
 
-use marimo_core::Origin;
+use marimo_core::{Origin, T3Thread};
 
 // どのアプリから起動したかを示す公式の環境変数は Claude Code のドキュメントに無いので、
 // OS と端末が設定するものだけを使う。Terminal.app では TERM_PROGRAM=Apple_Terminal と
@@ -16,6 +17,7 @@ pub fn detect(event: &str, recorded: bool, codex_originator: Option<&str>) -> Or
         term_program: var("TERM_PROGRAM"),
         tty: ancestor_tty(),
         desktop_session: var("CLAUDE_CODE_HOST_SESSION_ID"),
+        t3_thread: t3_thread(),
         ..Origin::default()
     };
     if origin.bundle_id.is_none() && origin.term_program.is_none() {
@@ -39,6 +41,25 @@ fn may_have_moved(event: &str) -> bool {
 // __CFBundleIdentifier が消えるが、Ghostty がシェルに入れる GHOSTTY_RESOURCES_DIR は残る（実機で確認した）。
 fn ghostty_clue() -> Option<String> {
     var("GHOSTTY_RESOURCES_DIR").map(|_| "ghostty".to_owned())
+}
+
+// T3 Code（0.1.16）のスレッドで動く Claude Code の環境には T3CODE_THREAD_ID と
+// __CFBundleIdentifier=com.t3tools.t3code が入る（実機で確認した）。スレッドを開く URL には環境の id も
+// 要るが、それを持つ環境変数は無いので、T3 Code がデータのフォルダに置くファイルから読む。フォルダは
+// `t3 --help` の --base-dir の説明にある T3CODE_HOME で、既定は ~/.t3 である。ファイルの値が、T3 Code の
+// 画面の経路 /<環境の id>/<スレッドの id> の環境の id と同じであることを確認してある。
+fn t3_thread() -> Option<T3Thread> {
+    let thread_id = var("T3CODE_THREAD_ID")?;
+    let base = match var("T3CODE_HOME") {
+        Some(dir) => PathBuf::from(dir),
+        None => marimo_core::paths::user_home()?.join(".t3"),
+    };
+    let environment_id = std::fs::read_to_string(base.join("userdata/environment-id")).ok()?;
+    let environment_id = environment_id.trim();
+    (!environment_id.is_empty()).then(|| T3Thread {
+        environment_id: environment_id.to_owned(),
+        thread_id,
+    })
 }
 
 fn var(name: &str) -> Option<String> {

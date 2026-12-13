@@ -81,6 +81,9 @@ pub struct Origin {
     /// 会話の id（`local_` で始まる）で、`claude://code/continue?session=` に渡すとその会話を開ける。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub desktop_session: Option<String>,
+    /// T3 Code のスレッド。`t3code://threads/<環境の id>/<スレッドの id>` に渡すとそのスレッドを開ける。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub t3_thread: Option<T3Thread>,
     /// 会話ログの各行にある `entrypoint`。値の意味が確認できるまでは、移動の判断には使わず記録だけする。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub entrypoint: Option<String>,
@@ -94,6 +97,15 @@ pub struct Origin {
     /// Windows で、フックの祖先のプロセスを近い順に最大 8 個。フック自身は含めない。Windows でだけ記録する。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub ancestors: Vec<ProcessRef>,
+}
+
+/// T3 Code のスレッドを指す二つの id。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct T3Thread {
+    /// T3 Code がデータのフォルダの `userdata/environment-id` に置く、そのコンピュータの環境の id。
+    pub environment_id: String,
+    /// T3 Code がスレッドの CLI の環境に入れる `T3CODE_THREAD_ID`。
+    pub thread_id: String,
 }
 
 /// Windows のウィンドウと、それを持つプロセス。ウィンドウのハンドルとプロセス ID はどちらも使い回されるので、
@@ -138,6 +150,7 @@ impl Origin {
             || self.term_program.is_some()
             || self.tty.is_some()
             || self.desktop_session.is_some()
+            || self.t3_thread.is_some()
     }
 
     fn has_window_clues(&self) -> bool {
@@ -171,6 +184,7 @@ impl Origin {
                 term_program: p.term_program.clone(),
                 tty: p.tty.clone(),
                 desktop_session: p.desktop_session.clone(),
+                t3_thread: p.t3_thread.clone(),
                 ..previous
             },
             _ => previous,
