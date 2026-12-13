@@ -2,499 +2,590 @@
 
 English | [日本語](usage.ja.md)
 
-This document describes everyday use of marimo after installation. For installation, see the [README](../README.md#installation).
+A practical guide to day-to-day use, settings, updates, and troubleshooting after installing marimo.  
+For first-time setup, see [Installation](../README.md#installation) in the README.
 
-- [Starting and quitting](#starting-and-quitting)
-- [Launching at login](#launching-at-login)
-- [The menu bar and notification area icon](#the-menu-bar-and-notification-area-icon)
-- [The right-click menu](#the-right-click-menu)
-- [Settings](#settings)
-- [Switching the display](#switching-the-display)
-- [Reading the panel](#reading-the-panel)
-- [Jumping to a session](#jumping-to-a-session)
-- [Marking Done and Error as read](#marking-done-and-error-as-read)
-- [Speech bubbles](#speech-bubbles)
-- [Character expressions](#character-expressions)
-- [Interacting with the character](#interacting-with-the-character)
-- [Usage limits](#usage-limits)
-- [Updating](#updating)
-- [Troubleshooting](#troubleshooting)
-- [Uninstalling](#uninstalling)
+## Contents
+
+- **Basics**: [Starting and quitting](#starting-and-quitting) / [Launching at login](#launching-at-login) / [Menu bar and notification area icon](#menu-bar-and-notification-area-icon) / [Right-click menu](#right-click-menu)
+- **Settings & display**: [Settings](#settings) / [Switching the display](#switching-the-display)
+- **Reading & interacting**: [Reading the panel](#reading-the-panel) / [Jumping to a session](#jumping-to-a-session) / [Marking Done and Error as read](#marking-done-and-error-as-read) / [Speech bubbles](#speech-bubbles) / [Character expressions](#character-expressions) / [Interacting with the character](#interacting-with-the-character) / [Usage limits](#usage-limits)
+- **Maintenance**: [Updating](#updating) / [Troubleshooting](#troubleshooting) / [Uninstalling](#uninstalling)
+
+---
 
 ## Starting and quitting
 
-When marimo starts, the character appears in the lower right of the screen, and a marimo-shaped icon appears in the menu bar on macOS or in the notification area on Windows (see [The menu bar and notification area icon](#the-menu-bar-and-notification-area-icon)). marimo does not appear in the Dock or the app switcher (Cmd+Tab) on macOS, or in the taskbar on Windows. Its window always stays in front of other windows. If you start marimo again while it is running, the second instance exits without doing anything, and the first one shows its window again if you had hidden it from the icon.
+When marimo starts, the character appears in the lower-right corner of your screen, and a marimo-shaped icon appears in the macOS menu bar or Windows notification area.
 
-To quit, choose **Quit** from the right-click menu or the icon's menu.
+- **Always on top**: The window stays in front of other windows.
+- **Hidden from Dock / taskbar**: Does not appear in the macOS Dock, Cmd+Tab switcher, or Windows taskbar.
+- **Single instance**: Launching marimo while it is already running exits the second instance immediately and unhides the existing window if it was hidden.
+- **Quitting**: Choose **Quit** from the right-click menu or the tray icon menu.
 
 ## Launching at login
 
-On macOS, open `marimo.app` from `/Applications`; on Windows, open `%LOCALAPPDATA%\marimo\marimo.exe` installed by the installer. Then check **Launch at login** under **General** in the [settings](#settings) window. It is off by default.
+1. Launch the installed app (macOS: `/Applications/marimo.app`, Windows: `%LOCALAPPDATA%\marimo\marimo.exe`).
+2. Open [Settings](#settings) → **General** and enable **Launch at login** (off by default).
 
-When it is on, marimo creates a LaunchAgent (a settings file that macOS uses to start a program at login) at `~/Library/LaunchAgents/com.marimo.desktop.plist` on macOS, and registers itself under `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run` in the registry on Windows. Both point to the path of the executable that was running when you turned it on.
+<details>
+<summary>Registration locations and automatic path updates</summary>
 
-If you start marimo while launching at login is on, it registers the path of the running executable again. So if you moved `marimo.app` elsewhere, or turned the setting on while running `target\release\marimo.exe`, starting the installed marimo once makes it the one that starts at your next login. When started from `target` in the source tree, marimo does not register again, so that a trial run does not change the registration.
+- **Where it registers**:
+  - macOS: `~/Library/LaunchAgents/com.marimo.desktop.plist`
+  - Windows: Registry key `HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Run`
+- Both point to the executable running when you enabled the option.
+- Starting marimo while **Launch at login** is enabled re-registers the currently running executable path. If you moved `marimo.app` or enabled it while running `target\release\marimo.exe`, launching the installed app once fixes the path for future logins.
+- Running from `target` inside the source tree does not overwrite the registration, so test runs will not break your login setup.
 
-## The menu bar and notification area icon
+</details>
 
-marimo shows a marimo-shaped icon in the menu bar on macOS and in the notification area on Windows. Left-click the icon to hide the character and panel window, and click it again to show it. marimo keeps tracking states while hidden, and shows the current state when the window comes back. On macOS, showing the window does not take keyboard focus away from the app you are using. The hidden state is not saved, so marimo always starts with its window shown.
+## Menu bar and notification area icon
 
-Right-click the icon to open the following menu. When sessions need your attention, they are listed at the top of the menu, followed by a separator and the items in the table.
+Use the marimo icon in the macOS menu bar or Windows notification area to control visibility and check urgent sessions.
+
+- **Left-click**: Toggles window visibility. State tracking continues while hidden, and showing the window again displays current state (without stealing keyboard focus on macOS). Hidden state is not persisted across restarts.
+- **Right-click**: Opens the menu. Sessions needing attention are listed at the top so you can jump to them even while the window is hidden.
+
+> [!TIP]
+> On Windows, the icon may appear in the overflow area (click `^` on the taskbar).
+
+### Icon states
+
+The icon is colored only when a session needs your attention. Waiting takes priority over Error (read errors do not affect the icon).
+
+| Icon | Meaning |
+| --- | --- |
+| Green marimo + orange "!" | At least one session is Waiting |
+| Green marimo + red "!" | No Waiting session; at least one unread Error |
+| macOS: solid black / Windows: green marimo | Neither |
+
+### Icon menu items
 
 | Item | What it does |
 | --- | --- |
-| Waiting, Error, and Done sessions | Lists waiting sessions, then unread error sessions, then unread done sessions, with the most recently updated first within each state. Each item shows the state, the same name as in the panel, and the conversation title if known (shortened if long). Choosing one jumps to the session and marks it as read, just like clicking it in the panel (see [Jumping to a session](#jumping-to-a-session)). If there are no such sessions, neither the list nor the separator is shown |
-| N More | The list shows up to 10 sessions; this item gives the number left out when there are more. It cannot be chosen |
-| Hide marimo, Show marimo | Hides or shows the window. Only the one that applies to the current state is shown |
-| Reset Position | Clears the saved window position and moves the window back to the lower right of the main monitor, showing it if hidden |
-| Show Character | Turns the character and speech bubbles on or off (see [Switching the display](#switching-the-display)) |
-| Hide Panel | Turns hiding the panel on or off (see [Switching the display](#switching-the-display)) |
-| Sort Order | Chooses how the panel orders sessions from a submenu of **Start Time**, **Status**, and **Last Update** (see [Sort order](#sort-order)) |
-| Mark All as Read | Marks every unread done and error session as read. It cannot be chosen when there are none (see [Marking Done and Error as read](#marking-done-and-error-as-read)) |
-| Update Available: X | Appears only when a newer stable version exists. Choosing it opens the settings window at **Updates** (see [Checking for updates](#checking-for-updates)) |
-| Statistics…, Today: N turns, Xh Ym | When there are records for today, shows today's number of turns and active time. Choosing it opens the settings window at **Statistics** (see [Statistics](#statistics)) |
-| Settings… | Opens the settings window (see [Settings](#settings)) |
-| Help | Opens this guide in the display language in your default browser. It opens the document on the main branch on GitHub, so it needs an internet connection |
+| Attention session list | Lists Waiting → unread Error → unread Done (newest update first within each state), up to 10 items. Clicking [jumps to the session](#jumping-to-a-session) and marks it read |
+| N More | Count of additional sessions beyond 10 (not clickable) |
+| Hide marimo / Show marimo | Hides or shows the window |
+| Reset Position | Clears saved position and moves window back to lower-right of main monitor (shows it if hidden) |
+| Show Character | Toggles character and speech bubbles ([Switching the display](#switching-the-display)) |
+| Hide Panel | Toggles panel visibility ([Switching the display](#switching-the-display)) |
+| Sort Order | Picks **Start Time**, **Status**, or **Last Update** ([Sort order](#sort-order)) |
+| Mark All as Read | Marks all unread Done and Error sessions as read (disabled when none exist) |
+| Update Available: X | Shown only when a newer stable version exists; opens **Updates** in Settings |
+| Statistics… / Today: N turns, Xh Ym | Shows today's summary when data exists; opens **Statistics** in Settings |
+| Settings… | Opens the [Settings](#settings) window |
+| Help | Opens this guide on GitHub (`main` branch) in your display language (requires internet) |
 | Quit | Quits marimo |
 
-The icon is colored only when some session needs your attention. When there are both waiting and error sessions, the icon shows waiting, following the same priority as the character's expression. An error you have marked as read no longer affects the icon, just as in the panel.
+## Right-click menu
 
-| Icon | State |
-| --- | --- |
-| A green marimo with an orange "!" | Some session is waiting |
-| A green marimo with a red "!" | No session is waiting, and some session has an error |
-| All black on macOS; a green marimo on Windows | Neither |
+Right-clicking the character or panel opens the same menu as the tray icon, minus **Hide/Show marimo**, **Reset Position**, and **Update Available: X**. Even when the panel is hidden, you can right-click the character to jump to sessions needing attention.
 
-While the window is hidden, the icon and the session list in its menu keep following the states, so you can notice changes and jump to a session without showing the window. On Windows, the icon may end up in the hidden part of the notification area (the area shown by clicking `^` on the taskbar).
+The top items adapt to where you right-click:
 
-## The right-click menu
-
-Right-click the character or the panel to open the icon's menu without **Hide marimo**, **Show marimo**, **Reset Position**, and **Update Available: X**. Each item works the same as in the table in [The menu bar and notification area icon](#the-menu-bar-and-notification-area-icon). The sessions that need your attention are listed at the top, as in the icon's menu, so even while the panel is hidden you can right-click the character and choose the session to jump to.
-
-When you right-click a session row in the panel, session-specific items appear at the top instead of the session list: **Mark as Read** (for unread done or error sessions), **Copy Working Directory** (when the working directory is known), and **Remove from List**. Right-clicking the usage limits row shows **Refresh Usage Limits Now** at the top instead of the session list. Other settings are in the [settings](#settings) window.
+- **On a session row**: Replaces the session list with session actions:
+  - **Mark as Read** (unread Done/Error only)
+  - **Copy Working Directory** (when known)
+  - **Remove from List**
+- **On the usage limits row**: Replaces the session list with **Refresh Usage Limits Now**.
 
 ## Settings
 
-Choose **Settings…** from the right-click menu or the icon's menu, or press the gear button at the right end of the usage limits row in the panel, to open the "marimo Settings" window. If it is already open, it comes to the front. This is an ordinary window with a frame, and you close it with its close button or the Esc key. Changes made in the window apply to the character and panel immediately, and are saved for the next start (see [Files and data](development.md#files-and-data) for where). If you change the display from a menu or by clicking the character while the window is open, the window follows.
+Open **marimo Settings** from **Settings…** in either menu, or via the gear button at the right end of the usage limits row. Close it with `Esc` or the close button.
 
-The left side of the window lists eight sections: **Display**, **Bubbles**, **Character**, **Usage limits**, **Statistics**, **Shortcuts**, **Updates**, and **General**. The settings of the selected section appear on the right. **Display** is selected when the window opens.
+All changes take effect and save immediately (see [Files and data](development.md#files-and-data)), and changes made from menus or character clicks stay in sync with the Settings window.
 
 | Section | Setting | What it does |
 | --- | --- | --- |
-| Display | Show character | Turns the character and speech bubbles on or off (see [Switching the display](#switching-the-display)) |
-| Display | Hide panel | Turns hiding the panel on or off (see [Switching the display](#switching-the-display)) |
-| Display | Keep usage limits when hiding the panel | Keeps the usage limits row while the panel is hidden, whether or not the character is shown. Off by default (see [Switching the display](#switching-the-display)) |
-| Display | Always show numbers | Shows the context usage and usage limit percentages next to the bars. Off by default; when off, they appear in a tooltip on hover |
-| Display | Context usage | Chooses how a session row shows its context usage: **Percentage** (a bar, or a token count when the limit is unknown) or **Token count** (a token count even when the percentage is known; the percentage is in the tooltip). **Percentage** by default |
-| Display | Show projected usage limits | Shows the projected usage at reset on the usage limit bars and in their tooltips. On by default (see [The usage limits row](#the-usage-limits-row)) |
-| Display | Sort order | Chooses how the panel orders sessions: **Start time**, **Status**, or **Last update** (see [Sort order](#sort-order)) |
-| Display | Background opacity | Changes how solid the panel background is with a slider (see [Background opacity](#background-opacity)) |
-| Display | Panel size | Changes the panel's text and width with a slider (see [Panel size](#panel-size)) |
-| Display | Status color strength | Changes how strong the status colors on session rows are with a slider (see [Status color strength](#status-color-strength)) |
-| Display | Window position | Click **Reset to Default Position** to move the window back to the lower right of the main monitor |
-| Bubbles | Show for (Waiting, Done, Error), Display time | Chooses which states show speech bubbles and how long until they close on their own (see [Speech bubbles](#speech-bubbles)) |
-| Character | Character | Chooses the character. The change takes effect immediately. If switching fails, the previous character stays |
-| Character | Size | Changes the size of the character with a slider (see [Size](#size)) |
-| Usage limits | Show for (Claude Code, Codex, Antigravity) | Chooses which tools' values appear in the usage limits row. All are shown by default. Tools you uncheck are not asked to refresh their usage limits. The last update time or any refresh error is shown beside each tool (see [Usage limits](#usage-limits)) |
-| Usage limits | Refresh interval, Refresh Now | Chooses how often the checked tools are asked to refresh their usage limits: **Never**, **Every 5 min**, **Every 10 min**, **Every 15 min**, **Every 30 min**, or **Every 60 min**. The default is **Never**. Click **Refresh Now** to refresh immediately regardless of the interval (see [Usage limits](#usage-limits)) |
-| Statistics | Today, 7 days, 30 days | Shows the number of sessions, working time, times spent waiting for you, and a breakdown of tool calls for the chosen period (see [Statistics](#statistics)) |
-| Shortcuts | Jump to next session needing attention, Show or hide marimo | Assigns optional global keyboard shortcuts that work from any app. Both are unset by default. Click a box and press a combination that includes Ctrl, Alt or Cmd (the Windows key) to set it; click **Clear** or press Backspace / Delete to remove it, and press Esc to cancel. A combination with only Shift cannot be set, because it would stop that character from being typed in other apps. Such a combination written into `display.json` by hand is not registered at startup either |
-| Updates | Current version, latest release, last checked | Shows the version of the running marimo and the latest stable release found at the last check, and updates marimo if a newer version exists. Click **Release Notes** to open the GitHub release page (see [Checking for updates](#checking-for-updates)) |
-| General | Launch at login | Turns launching at login on or off. It is off by default (see [Launching at login](#launching-at-login)) |
-| General | Language | Chooses the interface language, **日本語** or **English**. Until you choose one, marimo follows the OS language (see [Language](#language)) |
+| **Display** | Show character / Hide panel | Toggles each independently ([Switching the display](#switching-the-display)) |
+| **Display** | Keep usage limits when hiding the panel | Keeps the usage limits row visible even when the panel is hidden (default: off) |
+| **Display** | Always show numbers | Displays percentages beside context and usage limit bars (default: off—tooltip on hover) |
+| **Display** | Context usage | **Percentage** (bar, or tokens if limit unknown) or **Token count** (default: Percentage) |
+| **Display** | Show projected usage limits | Displays projected usage at reset on bars and tooltips (default: on) |
+| **Display** | Sort order | **Start time** / **Status** / **Last update** ([Sort order](#sort-order)) |
+| **Display** | Background opacity / Panel size / Status color strength | Sliders to tune appearance (details below) |
+| **Display** | Window position | **Reset to Default Position** returns window to lower-right of main monitor |
+| **Bubbles** | Show for (Waiting, Done, Error) / Display time | Controls which states show bubbles and auto-dismiss duration ([Speech bubbles](#speech-bubbles)) |
+| **Character** | Character / Size | Switches character and scales it (keeps previous character if switching fails) |
+| **Usage limits** | Claude Code / Codex / Antigravity | Selects tools to show and refresh (default: all on); shows last update or error beside each |
+| **Usage limits** | Refresh interval / Refresh Now | Auto-refresh cadence (default: **Never**) and manual refresh ([Usage limits](#usage-limits)) |
+| **Statistics** | Today / 7 days / 30 days | Activity totals, active time, and tool call breakdowns ([Statistics](#statistics)) |
+| **Shortcuts** | Jump to next session needing attention / Show or hide marimo | Optional global shortcuts (default: unset; details below) |
+| **Updates** | Current version / latest release / last checked | Checks for updates, runs updates, opens release notes ([Checking for updates](#checking-for-updates)) |
+| **General** | Launch at login | Enables/disables login launch (default: off) |
+| **General** | Language | **日本語** / **English** (follows OS language until explicitly chosen) |
+
+<details>
+<summary>Global shortcut rules</summary>
+
+- Click a shortcut box and press a combination including `Ctrl`, `Alt`, or `Cmd` (Windows key) to register it.
+- Click **Clear** or press `Backspace`/`Delete` to remove it; press `Esc` to cancel.
+- Shift-only combinations are disallowed because they block typing characters in other apps (entries written by hand into `display.json` are also ignored at startup).
+
+</details>
 
 ### Language
 
-Until you choose a language, marimo uses Japanese if your OS language is Japanese, and English otherwise, and **Language** under **General** shows the language in use. The OS language is the first of your preferred languages under Language & Region in System Settings on macOS, and the display language on Windows. Choosing **日本語** or **English** uses that language regardless of the OS language. The choice takes effect immediately and is saved as `language` in `display.json` (see [Files and data](development.md#files-and-data)). To follow the OS language again, quit marimo, delete `language` from `display.json`, and start marimo.
+Until you pick a language explicitly, marimo uses Japanese if your OS language is Japanese (macOS: top preferred language under Language & Region; Windows: display language) and English otherwise. Picking **日本語** or **English** applies immediately and saves `language` in `display.json`.
 
-The chosen language is used for the following.
+- **Scope**: UI text, default speech bubble dialogue, second-line activity summaries, `marimo-hook install`/`uninstall` output, and update script output.
+- **Activity summaries**: Written in the active language when a hook runs, so older summaries keep their previous language until the next hook arrives for that session.
+- **Returning to OS auto-detection**: Quit marimo, remove `language` from `display.json`, and restart.
 
-- The text of the character, panel, speech bubbles, right-click menu, icon's menu, and settings window
-- The default speech bubble dialogue (see [Changing the dialogue](customize.md#changing-the-dialogue))
-- The activity summary on the second line of each panel row. A summary is written in the language in effect when the hook writes it to the state file, so summaries written before you change the language stay in the previous language until the session's next hook arrives.
-- The output of `marimo-hook install` and `uninstall`, and of the update scripts
+<details>
+<summary>When OS language changes take effect</summary>
 
-If you change the OS language before choosing a language, marimo's interface switches at its next start. Hooks, `marimo-hook`, and the update scripts read the OS language every time they run.
+If no explicit language is saved and you change your OS language, the app UI switches on its next launch. Hooks, `marimo-hook`, and the update scripts read the OS language on every invocation.
+
+</details>
 
 ### Checking for updates
 
-marimo checks GitHub for a newer stable version 3 seconds after starting and once a day after that. When a newer version exists, an item such as **Update Available: 0.1.7** appears above **Statistics…** in the icon's menu, and the same text appears under **Updates** in the list on the left of the settings window. If the check fails, nothing is added to the icon's menu, and the reason is shown under **Updates** in the settings window.
+marimo checks GitHub for newer stable releases 3 seconds after launch and once daily thereafter. When an update is available, an entry such as **Update Available: 0.1.7** appears above **Statistics…** in the tray menu and under **Updates** in Settings.
 
-**Updates** in the settings window shows the current version, the latest release, and when marimo last checked. Click **Check for Updates** to check again right away. Only when a newer version exists does a button such as **Update to 0.1.7** appear; clicking it opens a confirmation dialog. Click **Update** in the dialog to start the update, and its progress appears below the button. When the update finishes, marimo restarts with the new version. If an even newer stable release has been published since the dialog opened, marimo does not update and asks you to check again. If the update fails, the reason appears below the button. How this update works is described in [Updating from the settings window](#updating-from-the-settings-window).
+In **Updates**, you can:
+
+- **Check for Updates**: Re-check immediately (any error reason is displayed here).
+- **Update to X.Y.Z**: Appears when an update is available; opens a confirmation dialog, downloads and installs the update, and restarts marimo (see [Updating from the settings window](#updating-from-the-settings-window)).
+- **Release Notes**: Opens the GitHub release page.
+
+If an even newer stable release is published after you open the confirmation dialog, marimo asks you to check again instead of updating.
 
 ### Statistics
 
-**Statistics** in the settings window totals the session activity that marimo recorded over **Today**, **7 days**, or **30 days**. Days are divided at midnight in the OS's time zone. Recording starts with the version that added this feature, so there is nothing from before it. While the section is shown, it reloads every minute.
+**Statistics** aggregates recorded session activity over **Today**, **7 days**, or **30 days** (day boundaries use OS midnight; reloads every minute while open).
 
-| Item | How it is counted |
+| Metric | How it is counted |
 | --- | --- |
-| Sessions | Sessions that received a prompt, were working, or were waiting during the period |
-| Turns | Prompts you sent. Instructions to subagents, and turns started by a background task notification or by a message from a subagent or another session, are not counted |
-| Active time | Time during which any session was working. Waiting time is not included, and overlapping sessions are counted once |
-| Sum over sessions | The sum of each session's working time. Overlapping sessions are added together |
-| Longest turn | The most working time in one turn, from becoming working until done, error, or idle. Waits within the turn are excluded, and a turn that started before the period is compared by its whole length |
-| Waiting for you | How many times a session started waiting for approval, and the total time spent waiting |
-| Errors, Subagents, Compactions | How many times a session hit an error, a subagent started, and a conversation was compacted |
+| Sessions | Sessions that received a prompt, worked, or waited during the period |
+| Turns | Prompts you sent (excludes subagent instructions and turns triggered by background notifications or reports) |
+| Active time | Wall-clock time during which any session was working (excludes waiting; overlapping sessions counted once) |
+| Sum over sessions | Sum of each session's working time (overlaps added together) |
+| Longest turn | Maximum working time in a single turn (excludes waits; turns starting before the period are compared by full length) |
+| Waiting for you | Number of times a session waited for approval and total wait time |
+| Errors / Subagents / Compactions | Occurrence counts for each |
 
-Below these, bar charts show active time by hour and by day (7 and 30 days only), the number of calls for each tool name, and working time by agent and by repository, listing every entry, most first. Tools and repositories scroll inside their box when there are many. Hover over a bar by hour or by day to see its value. Shell commands are counted by the name of the first command they run, such as **Bash: git**. Setup such as `cd` and variable assignments is skipped to find the next command. Commands not in a fixed list, and records from before this split was added, appear as **Bash** alone. A turn that continued from the previous day counts only the part inside the period toward time.
+Below the summary, bar charts show active time by hour and by day (7 and 30 days only), tool calls by tool name, and working time by agent and repository (sorted highest first).
 
-The marimo in the jar to the right of the heading grows with the total active time since recording began. The total appears below it, and hovering shows it down to the minute. The marimo's volume grows in proportion to the total time, and it fills the jar at about 10,000 hours. The total does not depend on the chosen period. Because record files are deleted after 32 days, the totals of finished days are kept in a separate file, and the total is counted from there. Daily totals are saved when Statistics is opened and every 6 hours while marimo is running. Records from a stretch of 30 days or more in which marimo was not started may be missing from the total.
+<details>
+<summary>Statistics details (shell command grouping, marimo jar growth, retention)</summary>
 
-### Background opacity
+- **Shell command grouping**: Grouped by the first command executed, such as **Bash: git** (skipping `cd` and variable assignments). Unlisted commands and pre-split records appear simply as **Bash**.
+- **Overnight turns & charts**: Only the portion inside the chosen period counts toward time. Tool and repository lists scroll when long; hover hourly/daily bars to see exact values.
+- **Marimo in the jar**: Grows in proportion to cumulative active time since recording began, filling the jar at ~10,000 hours (independent of selected period; hover for minute precision).
+- **Retention**: Raw daily record files are purged after 32 days, so completed days are rolled up into a separate file (saved whenever Statistics opens and every 6 hours while running). Stretches of 30+ days without launching marimo may not be captured in the lifetime total. No records exist from versions prior to this feature.
 
-The **Background opacity** slider changes how solid the panel background is, from 20% to 100% in steps of 5%. The default is 80%. The panel background changes as you move the slider, and the current value, such as "80%", appears to the right of the slider. The value is saved when you release the mouse button.
+</details>
 
-Only the backgrounds of the panel and the grip along its top edge become transparent; text, icons, and state colors do not. Speech bubbles do not change.
+### Appearance sliders
 
-### Size
+| Setting | Range & step | Default | Notes |
+| --- | --- | :---: | --- |
+| <a id="background-opacity"></a>**Background opacity** | 20%–100% (5% steps) | 80% | Affects only the panel background and top-edge grip (text, icons, status colors, and bubbles stay opaque) |
+| <a id="size"></a>**Size** | 0.6×–4.0× (0.1 steps) | 1.0× | Also adjustable via `Cmd` (Windows: `Ctrl`) + mouse wheel over the character. Anchored to the character's corner and clamped on screen. Does not scale panel or bubble text (base dimensions in [Making your own character](customize.md#making-your-own-character)) |
+| <a id="panel-size"></a>**Panel size** | 0.8×–1.3× (0.05 steps) | 1.0× | Scales panel text, width, and max height together (visible row count stays constant). Does not affect character or bubbles |
+| <a id="status-color-strength"></a>**Status color strength** | 40%–200% (10% steps) | 100% | Scales status row tint intensity uniformly while preserving relative differences between states |
 
-The **Size** slider changes the scale of the character from 0.6× to 4.0× in steps of 0.1. The default is 1.0×, and the current scale, such as "1.0×", appears to the right of the slider. You can also change it over the same range in steps of 0.1 by turning the mouse wheel over the character while holding Cmd (Ctrl on systems other than macOS). The size of the character area at a scale of 1.0 is given in [Making your own character](customize.md#making-your-own-character).
+All sliders preview live while dragging and save on mouse release.
 
-When you change the size, the corner of the window where the character sits stays in place, and any part that would go off screen is moved back inside. The text size of the panel and speech bubbles does not change. To change the panel's size, use [Panel size](#panel-size).
-
-### Panel size
-
-The **Panel size** slider changes the panel's text and width together, from 0.8× to 1.3× in steps of 0.05. The default is 1.0×, and the current scale, such as "1.00×", appears to the right of the slider. The change applies as you move the slider, and the window grows or shrinks to fit the panel. The corner of the window where the character sits stays in place. The panel's maximum height changes by the same scale, so the number of sessions visible at once stays the same. The size of the character and speech bubbles does not change.
-
-### Status color strength
-
-The **Status color strength** slider changes how strong the status colors on session rows are (see [Reading the panel](#reading-the-panel)), from 40% to 200% in steps of 10%. The default is 100%. Every status color becomes stronger or fainter by the same ratio, so the differences between states stay. As with the background opacity, the colors change as you move the slider, and the value is saved when you release the mouse button.
+---
 
 ## Switching the display
 
-**Show Character** and **Hide Panel** can be chosen independently. By default, both the character and the panel are shown.
+**Show Character** and **Hide Panel** toggle independently (both on by default). Changing them from either menu or Settings keeps everything synchronized and persisted.
 
-These and **Sort Order** can be changed from the right-click menu, the icon's menu, or **Display** in the settings window, and the same setting is saved wherever you change it. Every menu shows a check mark next to the current choice, and the settings window also shows the current state. Choices made in the icon's menu are applied and saved by the app immediately, so they are not lost even if you choose right after startup or several times in quick succession. You can also toggle **Hide Panel** by clicking the character.
+- **Hide Panel** (also toggled by clicking the character):
+  - Hides the entire panel (including usage limits), leaving only the character. Expressions and speech bubbles continue normally.
+  - Enable **Keep usage limits when hiding the panel** in Settings to keep just the usage limits row visible.
+  - If the character is also hidden, the usage limits row (or a faint "Panel hidden" line if no limits exist) stays visible so you still have something to drag.
+- **Show Character off**:
+  - Hides the character and bubbles, shrinking the window to panel width so it sits flush against either screen edge.
+  - Drag empty panel space or the upper-right grip to move; right-click the panel for the menu.
+  - Bubbles do not appear while the character is hidden (if the state still holds when re-shown, the bubble appears). Change character size in Settings since wheel resizing is unavailable.
 
-Turning on **Hide Panel** hides the whole panel, including the usage limits row, leaving only the character. While the character is hidden, nothing would be left to grab the window by, so only the session rows and the "Read today" line are hidden and the usage limits row stays in the panel. If there is no usage limits row then, a faint line reading "Panel hidden" is shown. With **Keep usage limits when hiding the panel** in the settings window, the usage limits row stays in the same way while the character is shown. The character's expression and speech bubbles do not change while the panel is hidden. The panel shows chat titles and parts of file names and commands, so when you show your screen to others, hide the panel or click the menu bar icon to hide the whole window.
-
-Turning off **Show Character** hides the character and speech bubbles and shrinks the window to the panel's width so you can place it flush against either edge of the screen. Drag an empty part of the panel or the grip that appears on its upper-right edge to move the window, and right-click the panel to open the menu. While the character is hidden, no speech bubbles are shown; when you turn **Show Character** back on, a bubble appears if the state it is about still continues. Turning the wheel over the character is not available, so change the size with **Size** in the settings window.
+> [!TIP]
+> Because the panel displays chat titles, filenames, and command snippets, hide the panel—or left-click the tray icon to hide the entire window—before sharing your screen.
 
 ## Reading the panel
 
-The panel lists every session that is not idle, one per row. By default, sessions are ordered by start time, newest at the top (see [Sort order](#sort-order)).
+The panel lists every non-idle session, one per row (newest first by default). When no sessions are active, it shows a faint "No active sessions" line.
 
-Each session's state is shown by a color that fades from the left of its row to the right: orange for waiting, red for error, blue for working, and green for done. Working is shown faintly, and the more a state needs your hand, the stronger its color. You can tell the situation from how many rows of each color there are, without reading the text.
+Each row has a left-to-right gradient tinted by its state—stronger for states that need your attention so you can read the situation at a glance:
 
-Waiting, error, and done sessions take two lines.
+- **Orange**: Waiting / **Red**: Error / **Blue**: Working (subtle) / **Green**: Done
 
-- **First line** The name, the chat title, and the context usage. The name is the name of the git repository containing the working folder, or the working folder's name outside a repository. Inside a git worktree, the name of the original repository is shown rather than the worktree folder's name. The title follows the name in small, faint text, and is shortened first when space runs out. Sessions with no known title show only the name.
-- **Context usage** When the limit is known, a small bar is shown, and it changes color at 80% or more. Point at the bar to see the percentage and, when known, the tokens in use and the limit (for example, `84,123 / 200,000 tokens`). The same appears in the row's tooltip, so you can read it even on rows where the Mark as Read button covers the bar. With **Always show numbers** in the settings window, the percentage is also shown to the right of the bar. With **Token count** under **Context usage** in the settings window, the token count is shown instead of the bar even when the limit is known. When the limit is unknown, the token count is shown as a number in a box (for example, `45.2k`) so that it is distinguishable from the bar. marimo does not guess the limit from the model name. Sessions in the Code tab of the desktop app and in T3 Code threads, where statusLine does not run, show a percentage once Claude Code passes the limit in a hook's input. Current versions of Claude Code do so before each tool use, so these sessions show a token count until their first tool use, and always with older versions. When the environment variable `CLAUDE_CODE_AUTO_COMPACT_WINDOW` is set, the percentage is relative to that value, as in Claude Code's statusLine, so it can differ from the tokens in use divided by the limit shown in the tooltip.
-- **Second line** A one-line summary of the current activity. For shell commands, it is the description the agent gave the command, or the command itself if there is no description; for reading and writing files, the path relative to the working folder; while responding, the beginning of the text. While subagents run, their number appears in small text before the summary, such as "Sub 3". A subagent whose SubagentStop never arrived stays counted until 30 minutes pass or the session returns to idle. A thread of a project in the Code tab of the Claude desktop app that runs on this computer shows a "PJ" mark before the summary. Threads that run in the cloud do not appear in the panel, because no hooks run on this computer for them.
-- **Time since the last update** To the right of the second line, below the context usage, the time since a hook (or, for OpenCode, a notification from the plugin) last arrived for the session is shown, such as "now", "5m ago", or "2h ago". The panel redraws every 30 seconds, so nothing finer than a minute is shown. Point at it to see the time the last hook arrived. statusLine input does not update this time.
-- **Tool icon** To the left of the second line, below the start of the name, an app icon or a text mark shows which tool the session belongs to. The icons of Claude Code, Codex, and Antigravity are not bundled; marimo reads them from each tool's desktop app installed locally (see [What marimo reads](development.md#what-marimo-reads)). The icons of Hermes Agent and OpenCode are bundled from the files each project distributes under the MIT License (see `LICENSE-ASSETS` for sources).
+### Row anatomy
 
-  | Tool | Icon | Mark when the icon cannot be read |
-  | --- | --- | --- |
-  | Claude Code | The Claude desktop app's icon | `CC` |
-  | Codex | The Codex desktop app's icon. On macOS, the Codex app is installed as ChatGPT.app, so the ChatGPT icon may appear | `CX` |
-  | Hermes Agent | The bundled Hermes Agent icon | None (the icon is always shown) |
-  | OpenCode | On macOS, the OpenCode desktop app's icon. Without it, and on Windows, the bundled OpenCode icon | None (the icon is always shown) |
-  | Antigravity | On macOS and Windows, the icon of the Gemini desktop app, which bundles Antigravity | `AG` |
+**Waiting, Error, and Done** sessions use two lines; **Working** sessions use a compact single line.
 
-- **Tooltip** Point at a session to see the tool name, the chat title, the full path of the working folder, the full summary, and the command or arguments themselves.
+- **Line 1**: **Name** (git repo name—even inside a worktree—or folder name outside git), **chat title** (shortened first if space is tight), and **context usage**.
+- **Line 2** (Waiting / Error / Done):
+  - Left: **Tool icon** (see table below)
+  - Middle: **Activity summary** (command description or command text, relative file path, or start of response). Shows `Sub 3` prefix while subagents run, and `PJ` for local Claude desktop Code-tab project threads.
+  - Right: **Time since last update** (`now`, `5m ago`, `2h ago`; redraws every 30s; hover for exact timestamp).
+- **Working (single line)**: Shows name, activity summary, time since last update (only if ≥ 1 minute stale), and context usage. Chat title and tool icon remain visible in the tooltip.
+- **Tooltip**: Hover any row to view the tool name, full chat title, working directory path, full summary, and raw command/arguments.
 
-Working sessions take one line, showing the name, the activity summary, the time since the last update, and the context usage. The time since the last update appears only when no hook has arrived for a minute or more, so that a stalled session stands out. The chat title and tool icon are not shown; you can see them in the tooltip.
+### Tool icons
 
-How the title and context usage are obtained differs by tool, and is described in [How titles and context usage are read](development.md#how-titles-and-context-usage-are-read) and in the "What ... records" section for each tool. Titles in the Code tab of the desktop app are read from an undocumented format, so they may stop appearing after a Claude Code update.
+Icons for Claude Code, Codex, and Antigravity are read from their locally installed desktop apps; Hermes Agent and OpenCode icons are bundled (see [What marimo reads](development.md#what-marimo-reads) and `LICENSE-ASSETS`).
 
-There is no limit to the number of sessions listed. As sessions are added, the panel grows upward and the character stays in place. When the character is in the upper half of the screen, the panel aligns its top with the character's and grows downward (see [Layout by screen position](#layout-by-screen-position)). When the panel grows close to the edge of the window, it stops growing and becomes scrollable with the mouse wheel. Growing downward, it stops just short of the bottom of the window; growing upward, it stops below the top of the window by the height of the speech bubble so that it does not overlap the bubble while the character is shown. A thin scrollbar appears at the right edge of the panel. The scroll position is kept when the panel redraws, and moves to the bottom when sessions decrease and the position can no longer be reached. When there are no sessions to list, a faint line reading "No active sessions" is shown.
+| Tool | Icon | Fallback mark |
+| --- | --- | :---: |
+| Claude Code | Claude desktop app | `CC` |
+| Codex | Codex desktop app (may show ChatGPT icon on macOS) | `CX` |
+| Hermes Agent | Bundled icon | Always icon |
+| OpenCode | OpenCode desktop app on macOS (bundled fallback); bundled on Windows | Always icon |
+| Antigravity | Gemini desktop app (bundles Antigravity) | `AG` |
 
-Below the sessions and above the usage limits row, a faint line such as "Read today: 3" shows how many sessions became done or errored today and have been marked as read. Click it to list those sessions faintly, newest state change first, and click it again to close the list. Clicking a session in the list jumps to it like any other session. The "✓" button for marking as read is not shown there. Whether the list is open is not saved, and it starts closed. When no done or error session has been marked as read today, this line is not shown (see [Marking Done and Error as read](#marking-done-and-error-as-read)).
+### Context usage display
 
-In the usage limits row below it, point at each tool's values to see when they were last updated (see [Usage limits](#usage-limits)).
+- When the context limit is known, a small bar is shown and changes color at **≥ 80%**. Hover the bar (or the row) for exact percentage and token counts (e.g., `84,123 / 200,000 tokens`).
+- When the limit is unknown, a boxed token count (e.g., `45.2k`) is shown—marimo never guesses limits from model names.
+- Use **Always show numbers** to show `%` beside the bar, or **Context usage → Token count** to always show tokens.
+
+<details>
+<summary>Panel details (Code tab / T3 Code limits, scrolling, "Read today", subagents)</summary>
+
+- **Code tab & T3 Code**: Because statusLine does not run there, sessions show tokens until Claude Code passes the limit on the first tool use, then switch to percentages (older Claude Code versions always show tokens).
+- **`CLAUDE_CODE_AUTO_COMPACT_WINDOW`**: When set, percentages are relative to this value (matching statusLine), so they may differ from `tokens / model_limit` in the tooltip.
+- **Last-update timer**: statusLine updates do not reset this timestamp.
+- **Subagents & cloud threads**: A subagent whose `SubagentStop` never arrives remains counted for 30 minutes or until idle. Cloud-hosted Claude Code threads run no local hooks and do not appear.
+- **Scrolling**: No session count cap. The panel grows upward (stopping below the speech bubble area) in the lower half of the screen, or downward in the upper half, then scrolls smoothly with a thin scrollbar (preserving scroll position on redraw).
+- **Read today**: Appears faintly above usage limits (e.g., "Read today: 3") when Done/Error sessions were marked read today. Click to expand/collapse them (newest first, clickable to jump, no `✓` button; always starts collapsed). Hidden when count is 0.
+- **Title caveat**: See [How titles and context usage are read](development.md#how-titles-and-context-usage-are-read). Code tab titles come from an undocumented format and may break across Claude Code updates.
+
+</details>
 
 ### Sort order
 
-Choose **Start Time**, **Status**, or **Last Update** from **Sort Order** in the right-click menu, the icon's menu, or the settings window.
+Choose from **Sort Order** in either menu or Settings:
 
-| Sort order | What it does |
-| --- | --- |
-| Start Time | Shows sessions with the latest start time at the top. This is the default |
-| Status | Orders sessions from highest to lowest state priority (see [States and their priority](../README.md#states-and-their-priority)), with the most recently updated first within the same state. Done and error sessions that you marked as read and that stay faintly in place are ordered by the same rule as unread ones, so they do not move when you mark them as read |
-| Last Update | Shows the most recently updated sessions at the top |
+| Order | Rule | Characteristics |
+| --- | --- | --- |
+| **Start Time** (default) | Most recently started on top | Rows never jump around when states change (existing rows stay fixed in upward-growing layouts) |
+| **Status** | Priority order ([States and priority](../README.md#states-and-priority)), newest update first within same state | Reorders on state/update changes; faint read rows stay in place until mouse leaves |
+| **Last Update** | Most recently updated on top | Always surfaces the most recent activity |
 
-With **Start Time**, sessions do not change places when their state changes, and new sessions are added at the very top. While the panel keeps its bottom fixed and grows upward, existing sessions also keep their positions on screen. In layouts that keep the top fixed and grow downward, adding a new session moves the existing ones down by one row. A session with no recorded start time is placed at the bottom until its next event arrives. With **Status** and **Last Update**, sessions change places whenever their state or update time changes. In every order, sessions whose times are equal and whose order cannot be decided do not swap places on each redraw.
+Sessions without a recorded start time sit at the bottom until their next event. Tied sessions never swap order across redraws.
+
+---
 
 ## Jumping to a session
 
-Click a session in the panel to switch to the window or tab where it is running. For Claude Code, Codex, and Antigravity sessions, marimo switches to the origin that the hook recorded. Hermes Agent and OpenCode sessions are described after the tables. On macOS, it works as follows.
+Click any session row in the panel to switch directly to its window or tab.
 
-| Where the session runs | How marimo switches to it |
+### macOS (Claude Code / Codex / Antigravity)
+
+| Where it runs | How marimo jumps |
 | --- | --- |
-| Terminal.app, iTerm2 | Finds the tab with the matching TTY (the terminal's device name) with AppleScript and brings it to the front |
-| Ghostty | Finds the tab with the TTY the hook recorded with AppleScript and brings it to the front. If none matches the TTY, or an older Ghostty does not report the TTY, it looks for a tab whose terminal title matches the conversation title; failing that, if exactly one tab has the same working folder, it chooses that one. Claude Code background sessions started from Ghostty also fall into this case. The Codex CLI runs its conversations in an app-server shared by its screens, so its hooks record no TTY either. Codex sets the terminal title to the conversation title followed by ` | ` and the project name, so a tab whose title starts that way is also chosen. While a side chat is open, Codex shows the side chat's title instead, so marimo also looks for the title of the last side chat opened from that conversation. Antigravity agy conversations were also tested here |
-| The integrated terminal of VS Code | Brings the window with the working folder open to the front. For editors derived from VS Code, opens the recorded app |
-| The Code tab of the desktop app | Opens the app with the URL `claude://code/continue?session=<conversation id>` and goes to that conversation. The conversation id is `CLAUDE_CODE_HOST_SESSION_ID`, recorded by the hook. If the conversation cannot be opened, for example because it is archived, the first screen of the Code tab appears |
-| Codex in the ChatGPT desktop app | Opens the app with the URL `codex://threads/<conversation id>` and goes to that conversation |
-| Claude Code in a T3 Code thread | Opens the app with the URL `t3code://threads/<environment id>/<thread id>` and goes to that thread. The thread id is `T3CODE_THREAD_ID`, recorded by the hook, and the environment id is the value T3 Code keeps in its data folder |
-| The Gemini desktop app | Brings the Gemini app to the front |
-| Anything else | Brings the recorded app to the front. Does nothing if the app is unknown |
+| Terminal.app / iTerm2 | Finds the matching TTY tab via AppleScript and brings it to front |
+| Ghostty | Matches by TTY → conversation title → unique working folder via AppleScript |
+| VS Code integrated terminal | Focuses the window with that working folder (derived editors focus the recorded app) |
+| Claude desktop app (Code tab) | Opens `claude://code/continue?session=<id>` |
+| ChatGPT desktop app (Codex) | Opens `codex://threads/<id>` |
+| T3 Code (Claude Code thread) | Opens `t3code://threads/<env-id>/<thread-id>` |
+| Gemini desktop app | Brings Gemini to front |
+| Anything else | Brings the recorded app to front (no-op if unknown) |
 
-The three URLs that open conversations and threads in the desktop apps are not published specifications but routes found in the apps' code. If an app update breaks them, the app is only brought to the front. In the Claude app, marimo goes to the conversation only when you are signed in and your organization's settings have not disabled opening from URLs (deep links).
+> [!NOTE]
+> Selecting tabs in Terminal.app, iTerm2, or Ghostty triggers a one-time macOS Automation permission prompt. If denied, marimo only brings the app to front.
 
-When choosing a tab in Terminal.app, iTerm2, or Ghostty, macOS asks the first time for permission to let marimo use automation. If you do not allow it, marimo stops after bringing the app to the front.
+<details>
+<summary>macOS jumping details (Ghostty fallbacks and deep-link caveats)</summary>
 
-On Windows, it works as follows. Sessions in the Code tab of the desktop app go to the conversation by URL, as on macOS. If the hook's environment had no `CLAUDE_CODE_HOST_SESSION_ID`, the desktop app's window is brought to the front by the "Anything else" method in the table. T3 Code sessions are also brought to the front by the "Anything else" method on Windows.
+- **Ghostty fallbacks**: When TTY matching fails (older Ghostty, Ghostty-launched Claude Code background sessions, Codex CLI running inside shared `app-server`), marimo matches terminal titles against the conversation title—including Codex's `<title> | <project>` format and last-opened side chat title—and finally falls back to a single tab matching the working directory. Also tested with Antigravity `agy`.
+- **Deep links**: The `claude://`, `codex://`, and `t3code://` URLs are undocumented internal routes. If an app update breaks them, marimo falls back to focusing the app. Claude deep links require being signed in with deep links allowed by your organization (archived conversations open the Code tab home screen).
 
-| Where the session runs | How marimo switches to it |
+</details>
+
+### Windows (Claude Code / Codex / Antigravity)
+
+Claude Code desktop Code-tab sessions jump by URL just like on macOS (falling back to "Anything else" if `CLAUDE_CODE_HOST_SESSION_ID` is absent; T3 Code also uses "Anything else").
+
+| Where it runs | How marimo jumps |
 | --- | --- |
-| Windows Terminal | Brings the window that has the session's tab to the front. Windows Terminal has no public way for another program to select a tab, so the tab itself is not selected |
-| The classic console (conhost) of Command Prompt or PowerShell | Brings that console window to the front |
-| The integrated terminal of VS Code and its derivatives (Cursor, VSCodium, Windsurf, and so on) | Passes the working folder to the editor and brings the window with that folder open to the front |
-| Anything else | Walks up the ancestor processes of Claude Code or Codex from the nearest one, and brings the window of the first app found to the front. It does not go above File Explorer |
+| Windows Terminal | Brings the window containing the tab to front (Windows Terminal has no public tab-selection API) |
+| Classic console (`conhost`) | Brings that console window to front |
+| VS Code & derivatives (Cursor, VSCodium, Windsurf, etc.) | Passes the working folder to focus the matching window |
+| Anything else | Walks ancestor processes upward (stopping at File Explorer) and focuses the first app window found |
 
-At session start, whenever a prompt is sent, and when the session first appears, the hook records the console window and the ancestor processes in which Claude Code or Codex runs. If the recorded window or process has since closed or been replaced by something else, that window is not used. Likewise, the folder is passed to the editor only while the recorded editor process is still running. Windows restricts other apps' windows from coming to the front, so the taskbar button may only flash instead. marimo also cannot switch to an app that runs as administrator (see [Clicking a session on Windows does not switch to it](#clicking-a-session-on-windows-does-not-switch-to-it)).
+<details>
+<summary>Windows focus notes</summary>
 
-Hermes Agent sessions open the chat where the conversation takes place, on any OS. For Discord conversations, the channel or DM opens in the Discord app, and on Windows the Discord window is brought to the front. For sessions with no known destination, such as CLI conversations, clicking only marks them as read (see [What the Hermes hooks record](development.md#what-the-hermes-hooks-record)).
+- Console handles and ancestor processes are recorded at session start, prompt submission, and first sight; closed or replaced handles/processes are ignored.
+- Windows restricts focus stealing, so the taskbar button may flash instead of raising the window.
+- Elevated (administrator) target apps cannot be focused by marimo (see [Clicking a session on Windows does not switch to it](#clicking-a-session-on-windows-does-not-switch-to-it)).
 
-For OpenCode sessions, marimo looks for the OpenCode screen running in Ghostty on macOS and brings it to the front. OpenCode sets the terminal title to `OC | <title>`, so marimo first looks for a terminal with that title, and failing that, chooses the terminal with the same working folder if there is exactly one. If neither is found, marimo does not bring Ghostty to the front either, and only marks the session as read. The OpenCode service that runs conversations is a separate process from the terminal and cannot record which terminal started a conversation, so marimo does not switch to other terminals (see [What the OpenCode plugin records](development.md#what-the-opencode-plugin-records)). When choosing a Ghostty terminal, macOS also asks the first time for permission to let marimo use automation.
+</details>
+
+### Hermes Agent & OpenCode
+
+- **Hermes Agent (all OSes)**: Opens the Discord channel or DM in the Discord app (and raises Discord on Windows). Sessions without a target (such as CLI) are simply marked as read ([What the Hermes hooks record](development.md#what-the-hermes-hooks-record)).
+- **OpenCode (macOS / Ghostty only)**: Searches Ghostty for title `OC | <title>`, or a single terminal matching the working folder (requires one-time Automation permission). Other terminals and Windows simply mark the session as read ([What the OpenCode plugin records](development.md#what-the-opencode-plugin-records)).
+
+---
 
 ## Marking Done and Error as read
 
-A session stays done until the next prompt is sent. When a session ends (SessionEnd), marimo removes it from the list, but it keeps done and error sessions unless you ended the conversation yourself in its own screen, as with `/exit` or `/clear`. The Claude desktop app may stop idle sessions in the background or reopen conversations when memory runs low, and marimo keeps these sessions so that unread results do not disappear without notice. When you delete a conversation in OpenCode, it cannot be reopened, so marimo removes done and error sessions as well.
+Done and Error sessions are marked as read and collapsed by any of the following (and then count as Idle for character expressions and bubbles):
 
-Done and error sessions are marked as read, and collapsed in the panel, by any of the following. Read done and error sessions count as idle for the character's expression and speech bubbles.
+- Click the session row in the panel (jumps + marks read)
+- Click its speech bubble (jumps + marks read)
+- Choose **Mark All as Read** from either menu (no jump)
+- Hover the row and click the **✓** button at the right edge (no jump; temporarily hides context usage and elapsed time)
+- `Option`-click (Windows: `Alt`-click) the row or bubble (no jump)
 
-- Click the session in the panel to jump to it.
-- Click its speech bubble. This jumps to the session, just like clicking it in the panel.
-- Choose **Mark All as Read** from the right-click menu or the icon's menu. This marks all unread done and error sessions as read at once.
-- Point at an unread done or error session and click the "✓" button that appears at its right edge, two lines tall. While the button is shown, the session's context usage and time since the last update are hidden.
-- Click a session or speech bubble while holding Option (Alt on systems other than macOS). This marks it as read without jumping.
+**Waiting** sessions stay visible until approved or their state changes (`Option`/`Alt`-click only dismisses the bubble).
 
-The last three do not bring any app to the front.
+<details>
+<summary>Read-state details (hover delay, persistence, SessionEnd retention)</summary>
 
-A waiting session does not disappear when clicked; it stays until it is approved or its state changes. Clicking it with Option held only closes its speech bubble.
+- **No-shift hover behavior**: Sessions marked read while your pointer is over the panel stay faintly in place until the pointer leaves, preventing rows from shifting under your cursor when clicking multiple `✓` buttons. Marking read while outside the panel collapses them immediately.
+- **Read today**: Collapsed Done/Error sessions from today remain accessible under the "Read today" line at the bottom of the panel (earlier days are omitted).
+- **Persistence**: Saved in `~/.marimo/acknowledged.json` so restarts do not re-notify already-read results. Records apply only to that exact trigger (session, timestamp, state); a subsequent Done or Error appears unread again.
+- **SessionEnd retention**: Normally `SessionEnd` removes sessions, but Done/Error sessions are kept unless you explicitly ended them (e.g., `/exit`, `/clear`, or deleting a conversation in OpenCode) so background cleanup by the Claude desktop app never silently drops unread results.
 
-A session marked as read while the mouse is over the panel stays faintly in place until the mouse leaves the panel. If it collapsed immediately, the sessions above or below would shift, and when you click several "✓" buttons in a row, the next session you meant to click would move out from under the mouse. Sessions marked as read while the mouse is not over the panel collapse immediately.
-
-Of the collapsed done and error sessions, those that reached their state today are shown when you click the "Read today" line at the bottom of the panel (see [Reading the panel](#reading-the-panel)). Earlier ones are not shown.
-
-The read records are saved in `~/.marimo/acknowledged.json`, so the same done or error is not announced again after restarting the app. Sessions marked as read before a restart start collapsed after it. A record lasts only while its trigger (which session, since when, and in which state) continues. When the same session becomes done or errors again, it appears as a new, unread done or error.
+</details>
 
 ## Speech bubbles
 
-By default, a speech bubble stays on screen while the state it announces remains the overall state: until approval for waiting, until the next prompt for done, and until the state changes for errors. The line does not change while the same trigger lasts.
+By default, bubbles stay visible while the announced state remains the overall state (keeping the same line throughout that trigger).
 
-Click a speech bubble to jump to its session, just like clicking the session in the panel. The bubble closes and does not reappear while the same session stays in the same state. Click it while holding Option (Alt on systems other than macOS) to close it without jumping. When several sessions qualify, the bubble is about the session chosen as the overall state, shows a badge such as "+2" at the upper right when other sessions with the same priority are also waiting for attention, and switches to the next session once the shown one is resolved.
+- **Click**: Jumps to the session and dismisses the bubble (does not reappear for the same trigger).
+- **`Option` / `Alt` + click**: Dismisses without jumping.
+- **Multiple sessions**: Displays the top-priority session with a badge like `+2` when other equal-priority sessions also need attention, advancing automatically as each is resolved.
 
-The speech bubble appears just above the character area. For short characters such as Clawd, a bubble with a long line could overlap the panel, so only then is it lifted above the top of the panel.
-
-**Bubbles** in the settings window offers the following two settings.
+Configure under **Settings → Bubbles** (customize lines in [Changing the dialogue](customize.md#changing-the-dialogue)):
 
 | Setting | What it does |
 | --- | --- |
-| Show for (Waiting, Done, Error) | States you uncheck show no speech bubble. Panel sessions and the character's expression do not change. Bubbles of an unchecked kind are not marked as read, so if you check it again later, they appear while the state continues. All are shown by default |
-| Display time | Chooses how long until a bubble closes on its own: **Until dismissed**, **10 sec**, **30 sec**, **1 min**, or **5 min**. The default is **Until dismissed**, which keeps the bubble until you click it. If you set another number of seconds by editing `display.json` by hand, that value also appears in the list. A bubble closed by the timer is not treated as read, unlike one you click, and done sessions do not turn faint. It does not reappear while the same trigger lasts. The timer does not count while the character is hidden, and starts over when the character is shown again |
+| Show for (Waiting / Done / Error) | Unchecked states hide bubbles without changing the panel or expressions (default: all on). Unchecked kinds are not marked read, so re-enabling shows any still-active state |
+| Display time | Auto-dismiss timer: **Until dismissed** (default), **10 sec**, **30 sec**, **1 min**, or **5 min** (custom values from `display.json` also appear). Timer-dismissed bubbles are not marked read, and the timer pauses while the character is hidden |
 
-How to change the lines is described in [Changing the dialogue](customize.md#changing-the-dialogue).
+For short characters like Clawd, long bubbles are lifted above the panel top only when they would otherwise overlap it.
 
 ## Character expressions
 
-The character's expression follows the overall state (see [States and their priority](../README.md#states-and-their-priority)). While idle and working, it makes small movements such as blinking and breathing. Expressions change with a crossfade (fading out the previous picture while fading in the next), except for blinks.
+Expressions track the overall state ([States and priority](../README.md#states-and-priority)) using smooth crossfades, with subtle blinking and breathing while Idle or Working.
 
-While working, Koharu's face changes with the tool in use: a seriously focused face, a happy smile when the code just written works, a face following the text with glasses on, a curious look while investigating, a sideways glance to check the steps, a face listening carefully, and a wink that says "leave it to me". While thinking or writing a response without a tool, Koharu looks thoughtful, and with any other tool, reads a document held in hand. Which tool maps to which face is listed in `rules.working_tools` in [Making your own character](customize.md#making-your-own-character). While idle, about once every 20 to 60 seconds, Koharu makes a gesture for about 5 to 8 seconds (looking away, tucking hair behind an ear, yawning, taking a break with a mug, resting chin on hand, stretching, or humming) or for about 8 to 12 seconds (reading a paperback or dozing off).
-
-The faces for done, waiting, and error can vary within a state, using the same categories as the speech bubble lines. Koharu closes both eyes and stretches when a task that took 15 minutes or more finishes (`done.long`), and takes a break with a mug when work stops at a usage limit (`error.rate_limit`). The list of categories is in [Changing the dialogue](customize.md#changing-the-dialogue), and how to assign expressions is in `rules.variants`.
-
-Clawd changes expressions the same way as Koharu, and its working face changes with the tool in use. When waiting, it raises one hand with a "!"; when done, it raises both hands with sparkles; while idle, it looks left and right, hops, sleeps, or stretches. The pixel art is drawn so that it stays sharp at any size, and it does not do the breathing motion.
+- **Koharu**:
+  - **Working**: Expression adapts to the active tool (focused, smiling, reading with glasses, curious, checking steps, listening, winking, thinking, or holding a document). See `rules.working_tools` in [Making your own character](customize.md#making-your-own-character).
+  - **State variants**: Stretches with closed eyes after ≥ 15 min tasks (`done.long`) and takes a mug break on usage limit errors (`error.rate_limit`) via `rules.variants`.
+  - **Idle gestures**: Every 20–60s, performs a gesture for 5–8s (looking away, tucking hair, yawning, mug break, resting chin, stretching, humming) or 8–12s (reading a paperback, dozing off).
+- **Clawd**:
+  - Same tool-aware switching. Raises one hand with "!" when Waiting, both hands with sparkles when Done, and looks around, hops, sleeps, or stretches while Idle.
+  - Crisp pixel-art rendering with breathing animation disabled.
 
 ## Interacting with the character
 
-- **Click** Toggles **Hide Panel**, hiding or showing the panel. As when you choose from a menu, the chosen display is saved (see [Switching the display](#switching-the-display)).
-- **Point** Pointing at the character while working makes it look at you. When the mouse leaves, the original expression returns after a short pause.
-- **Drag** Press and move a little to move the whole window. The position is saved in `~/.marimo/window.json`, and the window appears in the same place next time. If the saved position ends up off screen, for example because the monitor setup changed, the window returns to the lower right of the screen.
+- **Click**: Toggles **Hide Panel** (persisted).
+- **Hover**: Looks at you while Working (returns after a brief pause when the pointer leaves).
+- **Drag**: Moves the window. Position saves to `~/.marimo/window.json` and resets to lower-right if a monitor change leaves it off screen.
 
 ### Layout by screen position
 
-Depending on whether the center of the character is in the left or right half of the screen, and in the upper or lower half, marimo chooses one of the four corners of the window for the character and changes how the character and panel are arranged.
+About 0.4 seconds after dragging stops, marimo anchors the character to the matching corner and flips the panel toward the inside of the screen (keeping the character in place):
 
-| Character position | Arrangement of the character and panel |
+| Character quadrant | Panel placement & growth |
 | --- | --- |
-| Lower right | The panel is to the left of the character, aligned at the bottom and growing upward. This is the default |
-| Lower left | The panel is to the right of the character, aligned at the bottom and growing upward |
-| Upper right | The panel is to the left of the character, aligned at the top and growing downward |
-| Upper left | The panel is to the right of the character, aligned at the top and growing downward |
+| Lower right (default) | Left of character, bottom-aligned, grows upward |
+| Lower left | Right of character, bottom-aligned, grows upward |
+| Upper right | Left of character, top-aligned, grows downward |
+| Upper left | Right of character, top-aligned, grows downward |
 
-The panel always appears on the side of the character facing the inside of the screen, so it never extends off screen even when you move the window to an edge. The speech bubble appears above the character's head, extending toward the panel's side.
+Speech bubbles also extend toward the panel side. Clicks on transparent window areas pass straight through to windows underneath (only opaque character pixels, the panel, and bubbles capture clicks).
 
-The arrangement switches about 0.4 seconds after you stop dragging and the window comes to rest. The character stays in the same place on screen, and only the panel moves to the other side. The chosen corner is saved in `~/.marimo/window.json` together with the window position.
-
-Clicks on transparent parts of the window pass through to the window underneath. Only the opaque parts of the character, the panel, and the speech bubble receive clicks. When **Show Character** is off, only the panel does.
+---
 
 ## Usage limits
 
-The panel shows the usage limits of Claude Code, Codex, and Antigravity. Choose which tools to show with the **Show for** checkboxes under **Usage limits** in the settings window. Tools you uncheck show no values and are not refreshed.
-
-Where the values come from and when they update differs by tool, as follows.
+The bottom row of the panel displays account usage limits for **Claude Code**, **Codex**, and **Antigravity**. Toggle individual tools under **Settings → Usage limits** (all on by default).
 
 | Tool | Source | When it updates |
 | --- | --- | --- |
-| Claude Code | statusLine input, the result of `/usage` | When a new response arrives in a CLI session, when you run `/usage`, and when refreshed |
-| Codex | Codex's records (rollout) | When a Codex hook reads the record, and when refreshed |
-| Antigravity | The result of `agy -p /usage` | Only when refreshed |
+| Claude Code | statusLine input, `/usage` output | New CLI response, running `/usage`, or refresh |
+| Codex | Codex rollout files | Codex hook run or refresh |
+| Antigravity | `agy -p /usage` (Gemini model group: 5-hour & weekly) | Refresh only |
 
-When you choose a **Refresh interval** in the settings window, marimo asks each tool whose saved values are older than the interval to fetch them again. Refreshing sends no request to a model and creates no conversation. It is not done while the tool is working and new values are arriving. The default is **Never**. The commands marimo runs are described in [What marimo runs](development.md#what-marimo-runs).
+### Automatic refresh
 
-statusLine is not called in the Code tab of the desktop app, so if you use only the Code tab, choose a **Refresh interval**. Antigravity's values are updated only by refreshing, so with **Never** they do not appear.
+Set **Refresh interval** under **Settings → Usage limits** (default: **Never**) to periodically refresh stale values in the background. Refreshing sends no model requests, creates no conversations, and skips tools currently receiving fresh values (see [What marimo runs](development.md#what-marimo-runs)).
 
-Antigravity's usage limits are split by model group, and marimo shows the 5-hour and weekly values of the Gemini model group (Gemini Flash, Gemini Pro).
+> [!TIP]
+> - The Claude desktop app's **Code tab** does not run statusLine—set a **Refresh interval** if you primarily use the Code tab.
+> - **Antigravity** updates only via refresh, so values will not appear while set to **Never**.
 
 ### The usage limits row
 
-At the bottom of the panel, the 5-hour and 7-day usage is shown as two thin bars stacked on top of each other, the 5-hour one above the 7-day one. Point at the bars to see the numbers in a tooltip. With **Always show numbers** in the settings window, each bar's number is also shown to its right. A bar at 80% or more changes color, as the context usage bar does. There is one row for the whole account, and it is shown even when every session is idle. When there are no values to show, the row is not shown.
+Shows stacked thin bars (5-hour above 7-day), changing color at ≥ 80%. Shown even when all sessions are idle; hidden only when no values exist.
 
-When there are Codex or Antigravity values, the values are listed in the order Claude Code, Codex, Antigravity, each preceded by the app's icon (or the text `CC`, `CX`, or `AG` if the icon cannot be read). Each tool has as many bars as it has windows to show. The bars have a fixed length, and the tools' values are packed from the left. When they do not fit in the width of the panel, they wrap between tools. When only Claude Code's values are shown, no icon is added.
+- **Tooltips**: Hover any bar for percentages (e.g., `5h 12% · 7d 30%`), reset times, and last update time. Enable **Always show numbers** to show `%` beside the bars.
+- **Projected usage**: A vertical line marks projected usage at reset (warning color at right edge + projected hit time in tooltip if ≥ 100%). Toggle via **Show projected usage limits**.
+- **Staleness & expiry**: Values ≥ 30 minutes old fade visually; windows past their reset time are hidden.
+- **Manual refresh**: Right-click the row → **Refresh Usage Limits Now**, or click **Refresh Now** in Settings.
 
-Codex window names are decided from the window length that Codex reports: `7d` if it divides evenly into days, `5h` if it divides evenly into hours, and otherwise the number of minutes (for example, `90m`). A window whose length was not reported is shown in the tooltip as a percentage without a name.
+<details>
+<summary>Usage limits row details (multi-tool layout, Codex window names, projections)</summary>
 
-Point at a value to see the usage with window names, such as `5h 12% · 7d 30%`, each window's reset time, and the update time in a tooltip. The update time is when the value arrived from statusLine or was obtained with `/usage` for Claude Code, when the value was written to the record or queried by marimo for Codex, and when `agy -p /usage` ran for Antigravity. Right-clicking the usage limits row also offers **Refresh Usage Limits Now**.
+- **Multi-tool layout**: When Codex or Antigravity values exist, tools appear left-to-right as Claude Code → Codex → Antigravity, each prefixed by its app icon (or `CC` / `CX` / `AG`), wrapping between tools if needed. When only Claude Code is shown, no icon is added.
+- **Codex window names**: Named from the reported duration (`7d` if divisible by days, `5h` if by hours, else minutes like `90m`; unnamed percentage if duration missing).
+- **Projection formula**: Extrapolates the burn rate from window start (`reset - length`) to the last update time. Hidden during the first 10% of the window or when window length/reset time is unknown.
+- **Antigravity staleness**: Setting a refresh interval longer than 30 minutes causes Antigravity values to appear faded during the latter part of each interval.
 
-Each bar also has a vertical line at the projected usage at reset. The projection assumes you keep using it until the reset at the same rate as from the start of the window to the time the value was updated. The start of the window is the reset time minus the window length. When the projection is 100% or more, the line is drawn at the right end of the bar in the warning color. The tooltip shows the projected values, such as `Projected 5h 40% · 7d 130% (7d limit ~Nov 23, 18:00)`, with the time each window is projected to reach 100%. Until a tenth of the window has passed, the projection is not shown, because a little usage changes it greatly. It is also not shown when the window length or reset time is unknown. Turning off **Show projected usage limits** in the settings window hides both the lines and the projection in the tooltips.
+</details>
 
-Values 30 minutes or more past their last update are likely to have drifted from the actual values, so they are shown faintly. Staleness is judged for each value separately. If you set the **Refresh interval** longer than 30 minutes, Antigravity's values are shown faintly during the latter part of each interval. Values for windows whose reset time has passed are not shown.
+---
 
 ## Updating
 
-The update scripts `tools/update.sh` and `tools/update.ps1` from [4. Update](../README.md#4-update) in the README download the build that the GitHub Actions CI made and published as a GitHub release, and replace the app. Nothing is built locally, so Rust and Node.js are not needed.
+Update either from **Settings → Updates** or with the **update scripts**. Both fetch prebuilt artifacts from GitHub Releases, so neither Rust nor Node.js is required.
 
-On Windows, run `pwsh -ExecutionPolicy Bypass -File .\tools\update.ps1` in PowerShell 7. `-ExecutionPolicy Bypass` relaxes the execution policy for this command only, so that the script runs even where running scripts is prohibited by default. Without PowerShell 7, you can replace `pwsh` with `powershell`, the Windows PowerShell 5.1 that comes with Windows.
+> [!NOTE]
+> CI builds only for **Apple Silicon (arm64) Macs** and **x64 Windows**. On Intel Macs, build locally with `--build`.
 
-By default, the scripts install the latest stable release. To install something else, add the following options.
+### Update script commands & options
 
-| What to install | macOS | Windows |
+- **macOS**: `tools/update.sh`
+- **Windows (PowerShell 7)**: `pwsh -ExecutionPolicy Bypass -File .\tools\update.ps1`  
+  (Windows PowerShell 5.1 `powershell` also works; `-ExecutionPolicy Bypass` relaxes execution policy for this command only.)
+
+By default, the script installs the latest stable release. Available options:
+
+| Target | macOS | Windows |
 | --- | --- | --- |
-| A prerelease | `--pre` | `-Pre` |
-| The CI build of the latest commit on main | `--main` | `-Main` |
-| The same, waiting up to 30 minutes for the CI build to finish | `--main --wait` | `-Main -Wait` |
-| The CI build of the commit currently checked out | `--no-pull` | `-NoPull` |
-| A local build | `--build` | `-Build` |
+| Latest `v*` including prereleases | `--pre` | `-Pre` |
+| CI build of latest `main` commit | `--main` | `-Main` |
+| Same, waiting up to 30 min for CI | `--main --wait` | `-Main -Wait` |
+| CI build of currently checked-out commit | `--no-pull` | `-NoPull` |
+| Build locally instead of downloading | `--build` | `-Build` |
 
-The macOS options are used below. On Windows, read them as the corresponding options in the table (`-NoPull -Build` for `--no-pull --build`, `-Wait` for `--wait`). `--pre` cannot be combined with `--main`, `--no-pull`, or `--build`, and `--main` cannot be combined with `--no-pull`. `--wait` can only be used together with `--main` or `--no-pull`. The CI builds only for arm64 Macs (Apple silicon Macs) and x64 Windows. On an Intel Mac, build locally with `--build`.
+Option constraints: `--pre` cannot combine with `--main`, `--no-pull`, or `--build`; `--main` cannot combine with `--no-pull`; `--wait` only combines with `--main` or `--no-pull`.
 
-The script updates in the following steps.
+<details>
+<summary>How the update script works and handles failures</summary>
 
-1. It decides which release to install. By default, it looks up the latest stable release, named like `v0.1.0`, with the GitHub API and shows its name. In this case, it does not pull the repository or check the branch or local changes. If there is no stable release at all, it suggests `--main` and exits without changing anything. With `--pre`, it uses the most recently published release whose name starts with `v`, including prereleases. With `--main`, it pulls the latest main with `git pull --ff-only` and uses the release named `build-<12 characters>`, made from the first 12 characters of that commit's hash.
-2. From the chosen release, it downloads `marimo-macos-arm64.tar.gz` on macOS or `marimo-windows-x64.zip` on Windows, together with `SHA256SUMS`, which lists the checksums, into a temporary folder. If the checksum does not match, it stops without changing anything. If the repository's `origin` points to a GitHub repository, the script looks for releases there, and otherwise in marimo's original repository, so it also works from a fork.
-3. It quits the running marimo. On macOS, if marimo has not quit after about 10 seconds, the script stops without replacing the app. On Windows, it continues even if marimo has not quit and leaves closing the app to the installer. If the installer cannot close it either, the app is not replaced and the failure is shown.
-4. It replaces the app. On macOS, it copies the new `marimo.app` into `/Applications` under another name and then swaps it with the old `/Applications/marimo.app`. On Windows, it runs the NSIS installer (a system for making Windows installers) without showing its screens (`/S`) to reinstall `%LOCALAPPDATA%\marimo\marimo.exe`.
-5. It runs `install` with the downloaded `marimo-hook`, replacing `~/.marimo/bin/marimo-hook` (`marimo-hook.exe` on Windows) with the new one. `install` copies itself to this location, so the hooks keep working even though it runs from a temporary folder.
-6. It restarts marimo and deletes the temporary folder.
+**Steps**:
+1. **Pick release**: Default fetches latest stable `vX.Y.Z` via GitHub API without pulling or checking git state (suggests `--main` if none exist). `--pre` picks the newest `v*` including prereleases. `--main` checks you are on `main` with no uncommitted tracked changes, runs `git pull --ff-only`, and targets `build-<12-char-sha>` (`--no-pull` skips checks/pull; doc-only commits resolve to the last build-eligible commit).
+2. **Download & verify**: Downloads `marimo-macos-arm64.tar.gz` (or `marimo-windows-x64.zip`) plus `SHA256SUMS` to a temp folder and verifies checksums (uses your GitHub `origin` if present, supporting forks).
+3. **Quit & swap**: Quits marimo (macOS aborts if not closed within ~10s; Windows hands off closing to the NSIS installer), then replaces the app (macOS swaps atomically in `/Applications`; Windows runs NSIS silently with `/S`).
+4. **Update hooks & relaunch**: Runs `marimo-hook install` from the downloaded binary to update `~/.marimo/bin/marimo-hook`, relaunches marimo, and removes the temp folder.
 
-With `--main`, before pulling, the script checks that the current branch is `main` and that the files tracked by Git have no uncommitted changes. If either check fails, it shows the reason and exits without doing anything. Untracked files are fine. With `--no-pull`, it skips the checks and the pull, and downloads the build of the commit currently checked out. The CI builds only commits pushed to main, so this works only for commits that went through main. Commits that change only files not included in the app, such as documents, are not built, so when using a `build-` release, the script downloads the build of the last commit that changed anything else (see [Tests and checks](development.md#tests-and-checks)).
+**Failure handling**:
+- Retries download every 10s for up to 1 min (`--wait` checks every 30s for up to 30 min). On Windows, dropped connections retry up to 3 times (5s apart).
+- Failed downloads never quit or touch the app. Failed swaps after quitting relaunch whichever app remains. If `install` fails, the app is still replaced and relaunched, then the script exits non-zero.
 
-### When an update fails
-
-Downloads can fail for a few dozen seconds right after a release is published, so the script retries every 10 seconds for up to 1 minute. When using a `build-` release, if the build is still missing after retrying for 1 minute, the script says that the CI has not finished building that commit or that the build failed, shows the address of the list of GitHub Actions runs, and exits with a non-zero exit code without touching the app. With `--wait`, it checks every 30 seconds for up to 30 minutes and continues once the build is ready. If it is still not ready after 30 minutes, it shows the same message and exits.
-
-On Windows, if the connection drops before a response arrives, the script retries up to 3 times, 5 seconds apart. If downloading fails, it does not quit marimo or replace the app. If `install` fails, the script still replaces and restarts the app, then exits with a non-zero exit code. If replacing the app fails or stops midway after marimo was quit, the script restarts whichever app remains before exiting. Check the reason shown, then run the script again.
+</details>
 
 ### Updating from the settings window
 
-**Updates** in the settings window can also update to the latest stable release, just like running the script without arguments (see [Checking for updates](#checking-for-updates)). Prereleases such as `0.1.2-beta.1` are never chosen as the update target, whatever the version of the installed app. To install a prerelease, run the script with `--pre`. The release is downloaded from the GitHub repository the app was built from.
+**Settings → Updates** installs the latest stable release, matching a no-argument script run (never targets prereleases—use `--pre` for those).
 
-When you click the button, marimo downloads the target release, verifies the checksum, extracts it, and then quits. Replacing the app, running `marimo-hook install`, and restarting are done by a helper script that marimo writes out, after waiting for marimo to quit. On macOS, the running `marimo.app` is replaced, wherever it is, not only `/Applications/marimo.app`. If downloading, verification, or extraction fails, marimo shows the reason without touching the app. The helper script's progress and failures after marimo quits are not shown on screen, so they are appended to `~/.marimo/update.log` (`update.log` under `MARIMO_HOME` if it is set). If replacing fails or the helper script stops partway, the original app is restarted. For a development executable started from `target` in the source tree, you can check for updates, but the update button does nothing and shows a failure.
+Clicking update downloads, verifies, and extracts the release, then quits so a helper script swaps the app, runs `marimo-hook install`, and relaunches marimo.
+
+- On macOS, replaces the currently running `marimo.app` wherever it lives.
+- Post-quit helper progress and errors are appended to `~/.marimo/update.log` (or under `MARIMO_HOME`). If swapping fails, the original app restarts.
+- Development executables run from `target` can check for updates, but the update button refuses to overwrite them.
 
 ### Building and updating locally
 
-With `--build`, the script builds locally instead of downloading a build. Use it when you have no network connection, or to try a branch other than main. Without `--no-pull`, it checks the branch and local changes and pulls the latest main before building, as with `--main`. To try a branch other than main, add `--no-pull --build` to build what is currently checked out as is. Building requires the tools in [Prerequisites](development.md#prerequisites).
+Use `--build` (`-Build` on Windows) when offline or testing non-`main` branches (requires [Prerequisites](development.md#prerequisites)):
 
-In this case, `marimo-hook` and the app are built in place of step 2. The user interface dependencies are reinstalled with `npm ci`, which does not modify `package-lock.json`. On macOS, only `marimo.app` is built; on Windows, only the NSIS installer. If the environment variable `CARGO_TARGET_DIR` is set, the build outputs are looked up under it. If the build fails, the script does not quit marimo or replace the app. If `install` fails, run `install` again with the `marimo-hook` you built.
-
-On Windows, you can also update without the script by running the locally rebuilt NSIS installer again. In that case, also run `install` again with the `marimo-hook` you built, to replace the hook command.
+- `tools/update.sh --build`: Pulls `main` and builds locally (`npm ci`, macOS `.app` or Windows NSIS only).
+- `tools/update.sh --no-pull --build`: Builds whatever is currently checked out.
+- Respects `CARGO_TARGET_DIR` if set. On Windows, you can also run a locally built NSIS installer directly, then rerun `marimo-hook install`.
 
 ### After updating
 
-`install` does not change existing registrations, so you do not need to trust the hooks again with `/hooks` in Codex (see [Codex hooks](development.md#codex-hooks)). Hooks written in Hermes's `config.yaml` also need no changes unless the location of `marimo-hook` changes.
+- **Codex & Hermes**: Existing registrations are untouched—no need to re-trust `/hooks` in Codex or edit Hermes `config.yaml` unless `marimo-hook`'s path changed.
+- **OpenCode**: `install` rewrites the plugin only when its content changes, and prints a restart notice (in the terminal or `update.log`). Restart OpenCode including its background service when prompted ([OpenCode plugin](development.md#opencode-plugin)).
 
-`install` rewrites the OpenCode plugin only when its content changes in a new version, and then shows a message asking you to restart OpenCode. The message appears in the terminal when you use the update script, and is left in `update.log` when you update from the settings window. If you see it, restart OpenCode, including its background service (see [The OpenCode plugin](development.md#the-opencode-plugin)).
+---
 
 ## Troubleshooting
 
 ### Usage limits are missing or not updating
 
-First, check in the table in [Usage limits](#usage-limits) when the tool's values are updated. When the **Refresh interval** is **Never**, neither the values nor the time change while you are not working locally, and after 30 minutes they are shown faintly.
-
-If they do not update even though a **Refresh interval** is chosen, either the `claude`, `codex`, or `agy` command cannot be found, or refreshing fails. Where marimo looks for the commands is described in [What marimo runs](development.md#what-marimo-runs). The reason for a failure is shown beside each tool under **Usage limits** in the settings window, and is also printed to standard error when you start the app from a terminal.
-
-If Claude Code's values do not change even though you work in the CLI, run `install` with `--dry-run` and check what it says about statusLine. If the existing statusLine could not be wrapped, or registration failed because of the path of marimo-hook, the reason is shown. Even then, choosing a **Refresh interval** makes the values appear (see [How statusLine is wrapped](development.md#how-statusline-is-wrapped)).
+1. Check the update timing table under [Usage limits](#usage-limits). With **Refresh interval** set to **Never**, values stay unchanged while idle locally and fade after 30 minutes.
+2. If an interval is set but values do not update, check the error beside each tool in **Settings → Usage limits** (or stderr when running from a terminal). See [What marimo runs](development.md#what-marimo-runs) for where `claude`, `codex`, and `agy` are searched.
+3. If Claude Code CLI values do not update, run `install --dry-run` to see whether statusLine wrapping failed (you can still set a **Refresh interval** as a fallback; see [How statusLine is wrapped](development.md#how-statusline-is-wrapped)).
 
 ### A session's state does not appear
 
-Idle sessions are not shown in the panel. If a session should be working, waiting, done, or errored but does not appear, check the following in order.
+Idle sessions are intentionally hidden. If an active session is missing, check in order:
 
-1. Check that the hooks and plugins are registered. Running `install` with `--dry-run` shows the list of registered hooks without changing any file. If Codex, OpenCode, or Antigravity settings folders exist, it also shows their registration status. `install` does not register Hermes Agent hooks, so check them with `hermes hooks list`.
-
+1. **Verify registration** (check Hermes separately with `hermes hooks list`):
    ```bash
    ~/.marimo/bin/marimo-hook install --dry-run
    ```
-
-2. For Claude Code sessions, check the version with `claude --version`. marimo registers its hooks in the exec form, so older Claude Code versions that do not understand `args` do not call them correctly (see [Requirements](../README.md#requirements) for the required version).
-3. If you use `CLAUDE_CONFIG_DIR` with Claude Code, check that `install` changed the settings.json under it. If you use a different settings file, register again by specifying it with `--settings` (see [Subcommands and the settings file location](development.md#subcommands-and-the-settings-file-location)).
-4. Check that files are being created in `~/.marimo/sessions/`. If files exist but nothing appears, restart the app.
-5. Tools that were already running before registration may not have loaded the hooks or plugins. Restart those tools. OpenCode also needs its background service restarted. In Codex, also check that you trusted the marimo hooks with `/hooks`.
-6. Codex, OpenCode, and agy conversations that Claude Code delegated work to, and OpenCode and agy conversations that Codex delegated work to, are not shown in the panel, so that the same work is not listed twice. Codex side chats are not shown either. How they are recognized is described in the "What ... records" section for each tool.
-7. Check that the tool and interface you use are not listed as unsupported in [Testing status](development.md#testing-status).
+   T3 Code gives agy its own settings folder, so if that folder was created after you ran `install` (for example, when you first used Antigravity in T3 Code), run `install` again to register the hooks there too ([Antigravity hooks](development.md#antigravity-hooks)).
+2. **Claude Code version**: Run `claude --version` and confirm it meets [Requirements](../README.md#requirements).
+3. **Custom settings path**: If using `CLAUDE_CONFIG_DIR` or another file, re-register with `--settings` ([Subcommands and settings file location](development.md#subcommands-and-settings-file-location)).
+4. **State files**: Check if files appear in `~/.marimo/sessions/`. If they do, restart marimo.
+5. **Restart tools & trust**: Restart tools that were running before registration (including OpenCode's background service) and verify Codex `/hooks` trust.
+6. **Delegated sessions & side chats**: Sub-tool sessions delegated by Claude Code or Codex, plus Codex side chats, are excluded intentionally to prevent duplicates.
+7. **Compatibility**: Verify your environment is not listed as unsupported in [Testing status](development.md#testing-status).
 
 ### A finished session stays on the panel
 
-Sessions whose tool did not report an end leave the panel, or return to idle, after the following times.
+Sessions that never sent an end event clear automatically after the times below. To dismiss one immediately, right-click it → **Remove from List**.
 
-| Situation | Until it leaves the panel |
+| Situation | Time until cleared / idle |
 | --- | --- |
-| The tool's process or the OpenCode service crashed or was killed, or the Hermes gateway was restarted | Working and waiting sessions return to idle after about 10 minutes. Done and error sessions are unread results and are kept (see [When a process exits abnormally](development.md#when-a-process-exits-abnormally)) |
-| You stopped a response in Claude Code, or declined a tool permission or a question | In the CLI, it returns to idle with the idle notification that arrives after about 60 seconds; in the desktop app, after about 10 minutes (see [Responses stopped by the user](development.md#responses-stopped-by-the-user)) |
-| You stopped Antigravity while it was waiting for a model response | It returns to idle after about 10 minutes (see [What the Antigravity hooks record](development.md#what-the-antigravity-hooks-record)) |
-| You moved a Claude Code conversation to the background | The conversation continues in another session, and the original session disappears after about 10 minutes (see [Conversations moved to the background](development.md#conversations-moved-to-the-background)) |
-| The SubagentStart and SubagentStop hooks are not registered in Claude Code | The session stays working for about 30 minutes after the subagent ends. Running `install` again adds only the missing hooks |
-| Anything else, including Antigravity done and error sessions | Session files with no update for 24 hours are deleted, so the session disappears within about a day at most. Done and error sessions collapse once marked as read. Temporary files left behind by interrupted writes are deleted after 1 hour |
+| Process crash / kill / OpenCode service stop / Hermes gateway restart | Working & Waiting return to Idle in ~10 min (unread Done/Error kept; [details](development.md#when-a-process-exits-abnormally)) |
+| Stopped Claude Code response or declined permission/question | CLI: ~60s; desktop app: ~10 min ([details](development.md#responses-stopped-by-the-user)) |
+| Stopped Antigravity while waiting for model response | ~10 min ([details](development.md#what-antigravity-hooks-record)) |
+| Moved Claude Code conversation to background | Original session removed in ~10 min ([details](development.md#conversations-moved-to-the-background)) |
+| Missing `SubagentStart` / `SubagentStop` hooks in Claude Code | Stays Working ~30 min after subagent ends (re-run `install` to add missing hooks) |
+| Everything else (including Antigravity Done/Error) | Deleted after 24 hours without updates (stale temp files removed after 1 hour) |
 
-A session shown as working because a subagent was running returns to done if the parent conversation is done. A session whose parent conversation ended in an error stays shown as an error while subagents run. Sessions that disappeared come back to the panel when work resumes, because the next hook creates the file again. To remove one right away, right-click the session in the panel and choose **Remove from List**.
+A session kept Working by subagents returns to Done if the parent finished, or stays Error if the parent errored. Cleared sessions return automatically on the next hook.
 
 ### Clicking a session on Windows does not switch to it
 
-When the target app runs as administrator, marimo, which runs with normal privileges, may be unable to pass it what to open or to bring it to the front. In one case observed with Discord, opening a `discord://` URL started a new Discord that could not pass the URL to the main Discord running as administrator and exited; the channel did not change, and the taskbar button only flashed. The same can happen with apps such as VS Code that pass a folder to their running instance.
+If the target app (e.g., Discord or VS Code) runs **as administrator**, normal-privilege marimo cannot pass URLs/folders to it or raise its window (the taskbar button only flashes).
 
-The setting that runs an app as administrator is "Run this program as an administrator" on the Compatibility tab of the executable's properties. You can find the executables with this setting in PowerShell as follows. Lines whose value includes `RUNASADMIN` start that program as administrator.
+Check which executables have `RUNASADMIN` set in PowerShell:
 
 ```powershell
 Get-ItemProperty 'HKCU:\Software\Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers' | Format-List
 ```
 
-Discord starts through `%LOCALAPPDATA%\Discord\Update.exe`, so the setting may be on Update.exe rather than Discord.exe. After removing the setting, quit the app completely, for example from its notification area icon, and start it again. An app that shows a UAC prompt every time it starts very likely has this setting.
+Open the executable's Properties → **Compatibility**, uncheck **Run this program as an administrator**, quit the app completely (including from the tray), and relaunch it. For Discord, check `%LOCALAPPDATA%\Discord\Update.exe` as well as `Discord.exe`. Any app triggering a UAC prompt on every launch likely has this enabled.
 
 ### The window is off screen
 
-Right-click the menu bar or notification area icon and choose **Reset Position**, or click **Reset to Default Position** under **Display** in the settings window, to move the window back to the lower right of the main monitor. Quitting marimo, deleting `~/.marimo/window.json`, and starting it again does the same.
+Right-click the tray icon → **Reset Position**, or click **Reset to Default Position** under **Settings → Display**. Alternatively, quit marimo, delete `~/.marimo/window.json`, and restart.
 
 ### Resetting all state
 
-Quit marimo, then delete any of the following files as needed. All of them can be deleted safely and are recreated at the next start or by the next hook.
+Quit marimo and delete any of the files below (all recreate automatically):
 
-| What to delete | What is reset |
+| File to delete | What resets |
 | --- | --- |
-| The files in `~/.marimo/sessions/` | The session list. It is recreated by later hooks |
-| `~/.marimo/acknowledged.json` | The read records |
-| `~/.marimo/window.json` | The window position and the corner of the window where the character sits |
-| `~/.marimo/display.json` | The display, speech bubble, usage limits, character, language, and shortcut settings (see [Files and data](development.md#files-and-data) for the fields) |
-| `~/.marimo/rate_limits.json` | Claude Code's usage limit values |
-| `~/.marimo/codex_rate_limits.json` | Codex's usage limit values |
-| `~/.marimo/antigravity_rate_limits.json` | Antigravity's usage limit values |
-| `~/.marimo/update.log` | The log of updates run from the settings window |
+| Files in `~/.marimo/sessions/` | Active session list |
+| `~/.marimo/acknowledged.json` | Read records |
+| `~/.marimo/window.json` | Window position and anchored corner |
+| `~/.marimo/display.json` | Display, bubble, usage limits, character, language, and shortcut settings |
+| `~/.marimo/rate_limits.json`, `codex_rate_limits.json`, `antigravity_rate_limits.json` | Cached usage limit values |
+| `~/.marimo/update.log` | In-app update log |
 
-Do not delete `~/.marimo/bin/`, because the hooks point to it (see [What install does](development.md#what-install-does)). If you delete it, running `install` again restores it.
+> [!WARNING]
+> Do **not** delete `~/.marimo/bin/`—tool hooks point there. If deleted, run `marimo-hook install` again to restore it.
+
+---
 
 ## Uninstalling
 
-1. If you turned on **Launch at login** in the settings window, uncheck it first. This removes the LaunchAgent plist on macOS and the registry entry on Windows.
-2. Quit marimo with **Quit** in the right-click menu or the icon's menu.
-3. Unregister the hooks and statusLine, and remove the OpenCode plugin and the Antigravity hooks.
-
+1. Uncheck **Settings → General → Launch at login** if enabled (removes the macOS LaunchAgent or Windows registry entry).
+2. Quit marimo via **Quit** in either menu.
+3. Unregister hooks, statusLine, and plugins (see [What uninstall does](development.md#what-uninstall-does)):
    ```bash
    ~/.marimo/bin/marimo-hook uninstall
    ```
-
-   What is removed is described in [What uninstall does](development.md#what-uninstall-does). Afterwards, restart any tools that are running. `uninstall` does not remove the Hermes Agent hooks; remove them from `config.yaml` by hand by following [Hermes hooks](development.md#hermes-hooks).
-
-4. On macOS, delete `/Applications/marimo.app`. On Windows, uninstall marimo from Apps in Settings.
-5. `uninstall` leaves the executable and data behind, so delete the `~/.marimo` folder by hand if you no longer need it. At the end, `uninstall` shows the paths that are safe to delete. Also delete the settings.json backups (`settings.json.marimo-backup-*`) by hand when you no longer need them.
+   Restart any running tools afterward. For Hermes Agent, remove the entries from `config.yaml` manually ([Hermes hooks](development.md#hermes-hooks)).
+4. Remove the application:
+   - **macOS**: Delete `/Applications/marimo.app`
+   - **Windows**: Uninstall marimo from Windows **Settings → Apps**
+5. Delete `~/.marimo` manually if you no longer need your data (`uninstall` prints safe-to-delete paths). Also remove any `settings.json.marimo-backup-*` files when no longer needed.
