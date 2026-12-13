@@ -25,6 +25,7 @@ fn run_with_env(home: &Path, args: &[&str], stdin: &[u8], envs: &[(&str, &str)])
         .env_remove("TERM_PROGRAM")
         .env_remove("__CFBundleIdentifier")
         .env_remove("GHOSTTY_RESOURCES_DIR")
+        .env_remove("T3CODE_THREAD_ID")
         .envs(envs.iter().copied())
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -102,6 +103,29 @@ fn hook_records_origin_from_environment() {
     let s = session(home, "s1").unwrap();
     assert_eq!(s["origin"]["bundle_id"], "com.anthropic.claudefordesktop");
     assert!(s["origin"].get("term_program").is_none());
+
+    // T3 Code のスレッドは、環境変数のスレッドの id と、データのフォルダにある環境の id で記録する。
+    let t3_home = dir.path().join("t3");
+    std::fs::create_dir_all(t3_home.join("userdata")).unwrap();
+    std::fs::write(t3_home.join("userdata/environment-id"), "env-1\n").unwrap();
+    let t3 = [
+        ("__CFBundleIdentifier", "com.t3tools.t3code"),
+        ("T3CODE_THREAD_ID", "thread-1"),
+        ("T3CODE_HOME", t3_home.to_str().unwrap()),
+    ];
+    run_with_env(home, &["hook"], event.to_string().as_bytes(), &t3);
+    let s = session(home, "s1").unwrap();
+    assert_eq!(
+        s["origin"]["t3_thread"],
+        json!({"environment_id": "env-1", "thread_id": "thread-1"})
+    );
+    // T3 Code の外で --resume したら、スレッドの記録を消す。
+    run_with_env(home, &["hook"], event.to_string().as_bytes(), &desktop);
+    assert!(
+        session(home, "s1").unwrap()["origin"]
+            .get("t3_thread")
+            .is_none()
+    );
 }
 
 #[test]

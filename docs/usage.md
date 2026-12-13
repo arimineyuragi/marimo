@@ -226,14 +226,15 @@ Click a session in the panel to switch to the window or tab where it is running.
 | The integrated terminal of VS Code | Brings the window with the working folder open to the front. For editors derived from VS Code, opens the recorded app |
 | The Code tab of the desktop app | Opens the app with the URL `claude://code/continue?session=<conversation id>` and goes to that conversation. The conversation id is `CLAUDE_CODE_HOST_SESSION_ID`, recorded by the hook. If the conversation cannot be opened, for example because it is archived, the first screen of the Code tab appears |
 | Codex in the ChatGPT desktop app | Opens the app with the URL `codex://threads/<conversation id>` and goes to that conversation |
+| Claude Code in a T3 Code thread | Opens the app with the URL `t3code://threads/<environment id>/<thread id>` and goes to that thread. The thread id is `T3CODE_THREAD_ID`, recorded by the hook, and the environment id is the value T3 Code keeps in its data folder |
 | The Gemini desktop app | Brings the Gemini app to the front |
 | Anything else | Brings the recorded app to the front. Does nothing if the app is unknown |
 
-The two URLs that open conversations in the desktop apps are not published specifications but routes found in the apps' code. If an app update breaks them, the app is only brought to the front. In the Claude app, marimo goes to the conversation only when you are signed in and your organization's settings have not disabled opening from URLs (deep links).
+The three URLs that open conversations and threads in the desktop apps are not published specifications but routes found in the apps' code. If an app update breaks them, the app is only brought to the front. In the Claude app, marimo goes to the conversation only when you are signed in and your organization's settings have not disabled opening from URLs (deep links).
 
 When choosing a tab in Terminal.app, iTerm2, or Ghostty, macOS asks the first time for permission to let marimo use automation. If you do not allow it, marimo stops after bringing the app to the front.
 
-On Windows, it works as follows. Sessions in the Code tab of the desktop app go to the conversation by URL, as on macOS. If the hook's environment had no `CLAUDE_CODE_HOST_SESSION_ID`, the desktop app's window is brought to the front by the "Anything else" method in the table.
+On Windows, it works as follows. Sessions in the Code tab of the desktop app go to the conversation by URL, as on macOS. If the hook's environment had no `CLAUDE_CODE_HOST_SESSION_ID`, the desktop app's window is brought to the front by the "Anything else" method in the table. T3 Code sessions are also brought to the front by the "Anything else" method on Windows.
 
 | Where the session runs | How marimo switches to it |
 | --- | --- |

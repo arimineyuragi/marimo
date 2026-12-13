@@ -22,6 +22,6 @@ pub use lang::{Lang, LangSetting};
 pub use paths::MarimoHome;
 pub use state::{
     AgentRun, CodexRateLimits, CodexRateWindow, ContextUsage, HookInput, HostProcess, Origin,
-    ProcessRef, Provider, RateLimits, RateWindow, SessionState, Snapshot, Status, Transition,
-    WindowRef, aggregate,
+    ProcessRef, Provider, RateLimits, RateWindow, SessionState, Snapshot, Status, T3Thread,
+    Transition, WindowRef, aggregate,
 };

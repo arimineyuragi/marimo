@@ -10,6 +10,7 @@ const GHOSTTY: &str = "com.mitchellh.ghostty";
 const VSCODE: &str = "com.microsoft.VSCode";
 // ChatGPT のデスクトップアプリ。Codex の会話もこのアプリの中で動く。
 const CODEX_DESKTOP: &str = "com.openai.codex";
+const T3CODE: &str = "com.t3tools.t3code";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Target {
@@ -124,6 +125,21 @@ pub fn plan(session: &SessionState) -> Target {
             url: format!("codex://threads/{}", session.session_id),
         };
     }
+    // T3 Code は t3code://threads/<環境の id>/<スレッドの id> を受け取ると、画面をそのスレッドへ移して
+    // ウィンドウを前面に出す（T3 Code 0.1.16 のアプリの中のコードで確認した経路で、公開の仕様ではない）。
+    // T3 Code の状態の記録では、Codex は複数のスレッドが一つの provider session を共有している。Codex の
+    // フックの環境にスレッドごとの id が入ることを確認できていないので、Claude Code の会話に限る。
+    if session.provider == Provider::Claude
+        && origin.bundle_id.as_deref() == Some(T3CODE)
+        && let Some(t) = origin
+            .t3_thread
+            .as_ref()
+            .filter(|t| is_plain_id(&t.environment_id) && is_plain_id(&t.thread_id))
+    {
+        return Target::Link {
+            url: format!("t3code://threads/{}/{}", t.environment_id, t.thread_id),
+        };
+    }
     if origin.window.is_some() || !origin.ancestors.is_empty() {
         return windows_target(origin, session.cwd.as_deref());
     }
@@ -171,7 +187,7 @@ pub fn plan(session: &SessionState) -> Target {
 }
 
 // URL に埋めて OS に渡すので、アプリが受け付ける形（Claude のアプリの /^local_[A-Za-z0-9-]{1,64}$/）
-// だけを通す。
+// だけを通す。T3 Code の二つの id は UUID なので、同じ文字の範囲に収まる。
 fn is_desktop_session(id: &str) -> bool {
     id.strip_prefix("local_").is_some_and(is_plain_id)
 }
@@ -562,6 +578,7 @@ fn open(args: &[&str]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use marimo_core::T3Thread;
 
     fn session_with(id: &str, bundle: Option<&str>, term: Option<&str>) -> SessionState {
         SessionState {
@@ -840,6 +857,18 @@ mod tests {
             provider: Provider::Codex,
             ..session_with(id, Some(CODEX_DESKTOP), term)
         };
+        let t3 = |provider: Provider, environment_id: &str, thread_id: &str| SessionState {
+            provider,
+            origin: Some(Origin {
+                bundle_id: Some(T3CODE.into()),
+                t3_thread: Some(T3Thread {
+                    environment_id: environment_id.into(),
+                    thread_id: thread_id.into(),
+                }),
+                ..Origin::default()
+            }),
+            ..SessionState::new("s1")
+        };
         let app = |bundle_id: &str| Target::App {
             bundle_id: bundle_id.into(),
         };
@@ -866,6 +895,21 @@ mod tests {
                 link("codex://threads/019a-77b2"),
             ),
             ("codex bad id", codex("../x", None), app(CODEX_DESKTOP)),
+            (
+                "t3 code",
+                t3(Provider::Claude, "a3b6-4d68", "e444-5982"),
+                link("t3code://threads/a3b6-4d68/e444-5982"),
+            ),
+            (
+                "t3 code bad id",
+                t3(Provider::Claude, "a3b6/../x", "e444-5982"),
+                app(T3CODE),
+            ),
+            (
+                "t3 code with codex",
+                t3(Provider::Codex, "a3b6-4d68", "e444-5982"),
+                app(T3CODE),
+            ),
             // 端末の手がかりがあるのは、ChatGPT のアプリの中ではなく端末で動く Codex である。
             (
                 "codex in a terminal",
