@@ -213,7 +213,7 @@ fn focus_urgent(app: &AppHandle) {
     let Some(session) = target else {
         return;
     };
-    focus::run(focus::plan(&session));
+    focus::run(focus::plan(&focus::with_t3_thread(session.clone())));
     let key = acknowledged::trigger_key(&session);
     if matches!(session.status, Status::Error | Status::Done) {
         let keys: Vec<String> = {

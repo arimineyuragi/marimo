@@ -2,7 +2,8 @@ use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-use marimo_core::{Origin, ProcessRef, Provider, SessionState, WindowRef, hermes};
+use marimo_core::{Origin, ProcessRef, Provider, SessionState, T3Thread, WindowRef, hermes};
+use rusqlite::{Connection, OpenFlags};
 
 const TERMINAL: &str = "com.apple.Terminal";
 const ITERM: &str = "com.googlecode.iterm2";
@@ -75,6 +76,46 @@ const WINDOWS_SHELL: [&str; 7] = [
 // シェル統合スクリプトが同じ値で判定している。Ghostty の TERM_PROGRAM=ghostty と
 // __CFBundleIdentifier=com.mitchellh.ghostty は実機で確認した。VS Code の TERM_PROGRAM=vscode は
 // https://code.visualstudio.com/docs/terminal/shell-integration に記載がある。
+/// T3 Code の Codex の行に、押したときに開くスレッドを補う。T3 Code は一つの Codex の app-server を複数の
+/// スレッドで使い回すので、フックの環境の T3CODE_THREAD_ID は会話ごとに決まらず、記録した値も使わない。
+/// 代わりに T3 Code の状態の DB（`userdata/statev2.sqlite`）から、Codex の会話の id を持つスレッドを
+/// 読み取り専用で引く。この DB は公開の仕様ではなく、T3 Code 0.1.16 の表の形に従う。引けなければ
+/// T3 Code を前面に出すだけになる。
+pub fn with_t3_thread(mut session: SessionState) -> SessionState {
+    if session.provider != Provider::Codex {
+        return session;
+    }
+    let id = session.session_id.clone();
+    if let Some(origin) = session
+        .origin
+        .as_mut()
+        .filter(|o| o.bundle_id.as_deref() == Some(T3CODE))
+    {
+        origin.t3_thread = t3_codex_thread(&id);
+    }
+    session
+}
+
+fn t3_codex_thread(session_id: &str) -> Option<T3Thread> {
+    let base = marimo_core::paths::t3code_home()?.join("userdata");
+    let environment_id = std::fs::read_to_string(base.join("environment-id")).ok()?;
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let conn = Connection::open_with_flags(base.join("statev2.sqlite"), flags).ok()?;
+    let thread_id = conn
+        .query_row(
+            "SELECT thread_id FROM orchestration_v2_projection_provider_threads \
+             WHERE provider = 'codex' AND json_extract(payload_json, '$.nativeThreadRef.nativeId') = ?1 \
+             ORDER BY updated_at DESC LIMIT 1",
+            [session_id],
+            |row| row.get::<_, String>(0),
+        )
+        .ok()?;
+    Some(T3Thread {
+        environment_id: environment_id.trim().to_owned(),
+        thread_id,
+    })
+}
+
 pub fn plan(session: &SessionState) -> Target {
     // Hermes は gateway のバックグラウンドで動き、会話はチャットアプリの中にあるので、そのチャンネルを開く。
     // 状態ファイルの値を OS に渡すので、marimo が組み立てる形の URL だけを通す。
@@ -127,10 +168,12 @@ pub fn plan(session: &SessionState) -> Target {
     }
     // T3 Code は t3code://threads/<環境の id>/<スレッドの id> を受け取ると、画面をそのスレッドへ移して
     // ウィンドウを前面に出す（T3 Code 0.1.16 のアプリの中のコードで確認した経路で、公開の仕様ではない）。
-    // T3 Code の状態の記録では、Codex は複数のスレッドが一つの provider session を共有している。Codex の
-    // フックの環境にスレッドごとの id が入ることを確認できていないので、Claude Code の会話に限る。
-    if session.provider == Provider::Claude
-        && origin.bundle_id.as_deref() == Some(T3CODE)
+    // Claude Code と agy のスレッドはフックの環境から、Codex のスレッドは with_t3_thread で T3 Code の
+    // 状態の記録から補う。
+    if matches!(
+        session.provider,
+        Provider::Claude | Provider::Codex | Provider::Antigravity
+    ) && origin.bundle_id.as_deref() == Some(T3CODE)
         && let Some(t) = origin
             .t3_thread
             .as_ref()
@@ -908,7 +951,12 @@ mod tests {
             (
                 "t3 code with codex",
                 t3(Provider::Codex, "a3b6-4d68", "e444-5982"),
-                app(T3CODE),
+                link("t3code://threads/a3b6-4d68/e444-5982"),
+            ),
+            (
+                "t3 code with agy",
+                t3(Provider::Antigravity, "a3b6-4d68", "e444-5982"),
+                link("t3code://threads/a3b6-4d68/e444-5982"),
             ),
             // 端末の手がかりがあるのは、ChatGPT のアプリの中ではなく端末で動く Codex である。
             (

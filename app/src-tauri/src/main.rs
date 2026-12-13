@@ -377,7 +377,7 @@ fn set_acknowledged(
 #[tauri::command]
 fn focus_session(state: State<'_, AppState>, provider: Provider, session_id: String) {
     if let Some(session) = store::read_session(&state.home, provider, &session_id) {
-        focus::run(focus::plan(&session));
+        focus::run(focus::plan(&focus::with_t3_thread(session)));
     }
 }
 

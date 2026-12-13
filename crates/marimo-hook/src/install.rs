@@ -11,7 +11,6 @@ use marimo_core::{Lang, MarimoHome, store};
 use serde_json::Value;
 
 use crate::opencode_plugin;
-use crate::origin;
 use crate::settings_edit::{self, Marimo, StatusLineChange};
 
 pub enum Mode {
@@ -479,8 +478,8 @@ fn antigravity_hooks_file(
 // 使わない（T3 Code 自身の判定）ので、登録するとそのプロファイルではこの機能が止まる。
 // config/ が無いプロファイルは T3 Code が作り終えていないものとみなして触れない。
 fn t3code_agy_config_dirs() -> Vec<PathBuf> {
-    let Some(root) =
-        origin::t3code_home().map(|h| h.join("userdata").join("providers").join("antigravity"))
+    let Some(root) = marimo_core::paths::t3code_home()
+        .map(|h| h.join("userdata").join("providers").join("antigravity"))
     else {
         return Vec::new();
     };

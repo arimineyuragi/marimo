@@ -1,5 +1,4 @@
 use std::env;
-use std::path::PathBuf;
 
 use marimo_core::{Origin, T3Thread};
 
@@ -49,7 +48,7 @@ fn ghostty_clue() -> Option<String> {
 // T3 Code の画面の経路 /<環境の id>/<スレッドの id> の環境の id と同じであることを確認してある。
 fn t3_thread() -> Option<T3Thread> {
     let thread_id = var("T3CODE_THREAD_ID")?;
-    let base = t3code_home()?;
+    let base = marimo_core::paths::t3code_home()?;
     let environment_id = std::fs::read_to_string(base.join("userdata/environment-id")).ok()?;
     let environment_id = environment_id.trim();
     (!environment_id.is_empty()).then(|| T3Thread {
@@ -64,14 +63,6 @@ fn t3_thread() -> Option<T3Thread> {
 /// プロセスの環境で確認した。形は公開の仕様ではない）。子を任せた親のスレッドの行が作業中を示すので、子は並べない。
 pub fn t3_child_thread() -> bool {
     var("T3CODE_THREAD_ID").is_some_and(|id| id.starts_with("thread:"))
-}
-
-/// T3 Code のデータのフォルダ。`t3 --help` の --base-dir の説明にある T3CODE_HOME で、既定は ~/.t3 である。
-pub fn t3code_home() -> Option<PathBuf> {
-    match var("T3CODE_HOME") {
-        Some(dir) => Some(PathBuf::from(dir)),
-        None => Some(marimo_core::paths::user_home()?.join(".t3")),
-    }
 }
 
 fn var(name: &str) -> Option<String> {

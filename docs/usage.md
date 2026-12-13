@@ -285,7 +285,7 @@ Click any session row in the panel to switch directly to its window or tab.
 | VS Code integrated terminal | Focuses the window with that working folder (derived editors focus the recorded app) |
 | Claude desktop app (Code tab) | Opens `claude://code/continue?session=<id>` |
 | ChatGPT desktop app (Codex) | Opens `codex://threads/<id>` |
-| T3 Code (Claude Code thread) | Opens `t3code://threads/<env-id>/<thread-id>` |
+| T3 Code (Claude Code, Codex, or agy thread) | Opens `t3code://threads/<env-id>/<thread-id>` |
 | Gemini desktop app | Brings Gemini to front |
 | Anything else | Brings the recorded app to front (no-op if unknown) |
 
