@@ -269,10 +269,18 @@ fn hermes_hook() -> Result<(), String> {
                 .filter(|_| starts)
                 .map(|h| hermes::chat_meta(h, &parsed.session_id))
                 .unwrap_or_default();
+            // delegate_task の子は、任せた側の会話の行が作業中を示しているので並べない。ツールと承認のイベントは
+            // platform を持たず子かどうか分からないので行を作らず、platform を持つイベントで作った行だけを更新する。
+            let platform = raw.platform();
+            let hidden = platform == Some("subagent");
             let extras = store::HookExtras {
                 title: meta.title,
                 link: meta.link,
-                host: host(&parsed.hook_event_name, current.as_ref()),
+                host: (!hidden)
+                    .then(|| host(&parsed.hook_event_name, current.as_ref()))
+                    .flatten(),
+                hidden,
+                only_existing: platform.is_none(),
                 ..store::HookExtras::default()
             };
             store::apply_translated_hook(

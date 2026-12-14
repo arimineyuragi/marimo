@@ -621,8 +621,9 @@ All Hermes hooks pass `hook_event_name`, `tool_name`, `tool_input`, `session_id`
 - **Background review filtering**: Post-response memory/skill reviews share `session_id` without emitting `pre_llm_call`; events whose `extra.turn_id` does not match are discarded.
 - **Tool mapping**: `terminal`→Bash, `read_file`/`write_file`/`patch`→Read/Write/Edit, `search_files`→Grep, `web_search`/`web_extract`→WebSearch/WebFetch, `delegate_task`→Agent, `clarify`→`request_user_input`.
 - **Context usage**: `usage.prompt_tokens / context_length` from `post_api_request`.
+- **Subagents**: `delegate_task` children carry `extra.platform: "subagent"` and get no row, since the parent conversation's row already shows the work. Tool and approval events carry no `platform`, so they only update rows that already exist; a conversation first seen mid-turn appears at its next turn.
 - **Title, URL, and cwd**: Looks up `sessions/sessions.json` (`state.db` legacy mirror) at turn start. Uses `#channel` or `DM` as title, constructs `discord://-/channels/<server>/<channel>` (and raises Discord on Windows), and omits gateway's Hermes-home `cwd` in favor of title (CLI records launch folder, no title/URL).
-- **Limitations**: No usage limits. `delegate_task` subagents appear as separate sessions. Cron jobs and crashes clear via the 10-minute process sweep. Gateway `/stop` lacks `session_id` and may linger until next turn. Compression-renamed old sessions expire after 24h.
+- **Limitations**: No usage limits. Cron jobs and crashes clear via the 10-minute process sweep. Gateway `/stop` lacks `session_id` and may linger until next turn. Compression-renamed old sessions expire after 24h.
 
 </details>
 

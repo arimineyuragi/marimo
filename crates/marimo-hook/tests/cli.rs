@@ -406,6 +406,22 @@ fn hermes_hook_tracks_a_discord_turn() {
     assert_eq!(state().unwrap()["status"], "done");
     // Hermes のファイルは接頭辞で Claude Code のファイルと分けるので、接頭辞の無い名前では作らない。
     assert!(session(&home, "20260101_000000_abcd1234").is_none());
+
+    // delegate_task の子は、platform の付くイベントでも付かないツールのイベントでも行を作らない。
+    let child = "20260101_000100_ef5678";
+    send(json!({
+        "session_id": child,
+        "hook_event_name": "pre_llm_call",
+        "extra": { "turn_id": "c1", "platform": "subagent" }
+    }));
+    send(json!({
+        "session_id": child,
+        "hook_event_name": "pre_tool_call",
+        "tool_name": "terminal",
+        "tool_input": { "command": "ls" },
+        "extra": { "turn_id": "c1" }
+    }));
+    assert!(session(&home, &format!("hermes-{child}")).is_none());
 }
 
 #[test]
