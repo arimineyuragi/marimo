@@ -622,8 +622,9 @@ Hermes フック入力は共通項目（`hook_event_name`, `tool_name`, `tool_in
 - **裏の見直し除外**: 応答後に同 `session_id` で走る記憶・スキル見直しは `pre_llm_call` を出さないため、`extra.turn_id` が一致しないイベントを破棄します。
 - **ツール変換**: `terminal`→Bash、`read_file`/`write_file`/`patch`→Read/Write/Edit、`search_files`→Grep、`web_search`/`web_extract`→WebSearch/WebFetch、`delegate_task`→Agent、`clarify`→`request_user_input`。
 - **コンテキスト使用率**: `post_api_request` の `usage.prompt_tokens` ÷ `context_length`。
+- **サブエージェント**: `delegate_task` の子は `extra.platform` が `"subagent"` で、親の会話の行が作業中を示しているので行を作りません。ツールと承認のイベントは `platform` を持たないため、既にある行だけを更新します。ターンの途中で初めて届いた会話は、次のターンから表示されます。
 - **タイトル・移動先・cwd**: ターン開始時に `sessions/sessions.json`（`state.db` の legacy mirror）を検索。チャンネルは `#チャンネル名`、DM は `DM` をタイトルとし、`discord://-/channels/<server>/<channel>` を記録（Windows では Discord 前面化も実施）。gateway の `cwd`（Hermes フォルダ自体）は記録せずタイトルを表示名に使用。CLI 会話は起動フォルダを記録（タイトル・URL なし）。
-- **制限事項**: 利用制限なし。`delegate_task` サブエージェントは別セッション表示。cron ジョブや異常終了は 10 分見回りで片付け。gateway `/stop` は `session_id` が付かないため次ターンまで残ることあり。会話圧縮で `session_id` が変わった旧セッションは 24 時間で削除。
+- **制限事項**: 利用制限なし。cron ジョブや異常終了は 10 分見回りで片付け。gateway `/stop` は `session_id` が付かないため次ターンまで残ることあり。会話圧縮で `session_id` が変わった旧セッションは 24 時間で削除。
 
 </details>
 

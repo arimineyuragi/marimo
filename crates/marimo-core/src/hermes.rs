@@ -46,6 +46,15 @@ pub struct HermesInput {
     pub extra: Value,
 }
 
+impl HermesInput {
+    /// フックを出したエージェントの種類（AIAgent の platform）。delegate_task の子は "subagent" になる。
+    /// on_session_start、pre_llm_call、post_llm_call、on_session_end、post_api_request だけが持ち、
+    /// ツールと承認のイベントは持たない。
+    pub fn platform(&self) -> Option<&str> {
+        self.extra.get("platform").and_then(Value::as_str)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     /// Claude Code のフックの入力に読み替えたもの。状態の遷移はこれで決める。
