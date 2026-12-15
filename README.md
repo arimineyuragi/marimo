@@ -81,7 +81,7 @@ All five tools report state through the same `marimo-hook` command. Here is what
 | Waiting state | Yes | Yes | Yes | Yes | Yes |
 | Usage limits | 5-hour / 7-day | Windows reported by Codex | Not shown | Not shown | 5-hour / 7-day |
 | Click to jump | Terminal or desktop app conversation | Terminal or desktop app conversation | Discord channel | Terminal | Terminal or desktop app conversation |
-| Subagents | Shown in main session | Shown in main session | Shown as separate sessions | Shown in main session | Shown in main session |
+| Subagents | Shown in main session | Shown in main session | Only the parent session is shown | Shown in main session | Shown in main session |
 
 <sup>*1</sup> In the Claude desktop app's Code tab and T3 Code, context usage is shown as a token count until the first tool use (and always on older Claude Code versions).
 

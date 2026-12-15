@@ -193,7 +193,7 @@ All sliders preview live while dragging and save on mouse release.
 
 ## Switching the display
 
-**Show Character** and **Hide Panel** toggle independently (both on by default). Changing them from either menu or Settings keeps everything synchronized and persisted.
+By default, both the character and the panel are visible. **Show Character** is on and **Hide Panel** is off. You can change either setting independently. Changes made in either menu or in Settings are saved and kept in sync.
 
 - **Hide Panel** (also toggled by clicking the character):
   - Hides the entire panel (including usage limits), leaving only the character. Expressions and speech bubbles continue normally.
@@ -229,7 +229,7 @@ Each row has a left-to-right gradient tinted by its state—stronger for states 
 
 ### Tool icons
 
-Icons for Claude Code, Codex, and Antigravity are read from their locally installed desktop apps; Hermes Agent and OpenCode icons are bundled (see [What marimo reads](development.md#what-marimo-reads) and `LICENSE-ASSETS`).
+marimo uses the installed desktop app icons for Claude Code, Codex, and Antigravity, and a bundled icon for Hermes Agent. For OpenCode, marimo uses the desktop app icon on macOS when available. It uses the bundled icon on Windows and as a fallback on macOS (see [What marimo reads](development.md#what-marimo-reads) and `LICENSE-ASSETS`).
 
 | Tool | Icon | Fallback mark |
 | --- | --- | :---: |
