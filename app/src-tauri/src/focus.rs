@@ -79,7 +79,7 @@ const WINDOWS_SHELL: [&str; 7] = [
 /// T3 Code の Codex の行に、押したときに開くスレッドを補う。T3 Code は一つの Codex の app-server を複数の
 /// スレッドで使い回すので、フックの環境の T3CODE_THREAD_ID は会話ごとに決まらず、記録した値も使わない。
 /// 代わりに T3 Code の状態の DB（`userdata/statev2.sqlite`）から、Codex の会話の id を持つスレッドを
-/// 読み取り専用で引く。この DB は公開の仕様ではなく、T3 Code 0.1.16 の表の形に従う。引けなければ
+/// 読み取り専用で引く。この DB は公開の仕様ではなく、T3 Code 0.1.16〜0.1.17 の表の形に従う。引けなければ
 /// T3 Code を前面に出すだけになる。
 pub fn with_t3_thread(mut session: SessionState) -> SessionState {
     if session.provider != Provider::Codex {
@@ -98,13 +98,22 @@ pub fn with_t3_thread(mut session: SessionState) -> SessionState {
 
 fn t3_codex_thread(session_id: &str) -> Option<T3Thread> {
     let base = marimo_core::paths::t3code_home()?.join("userdata");
-    let environment_id = std::fs::read_to_string(base.join("environment-id")).ok()?;
+    t3_codex_thread_in(&base, session_id)
+}
+
+fn t3_codex_thread_in(userdata: &Path, session_id: &str) -> Option<T3Thread> {
+    let environment_id = std::fs::read_to_string(userdata.join("environment-id")).ok()?;
     let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-    let conn = Connection::open_with_flags(base.join("statev2.sqlite"), flags).ok()?;
+    let conn = Connection::open_with_flags(userdata.join("statev2.sqlite"), flags).ok()?;
+    let _ = conn.busy_timeout(std::time::Duration::from_millis(200));
+    // T3 Code 0.1.17 では複数プロファイル対応で provider 列に providerInstanceId が入るため、
+    // payload_json の $.driver も見る。古い表でも動くよう driver 列自体は参照しない。
     let thread_id = conn
         .query_row(
             "SELECT thread_id FROM orchestration_v2_projection_provider_threads \
-             WHERE provider = 'codex' AND json_extract(payload_json, '$.nativeThreadRef.nativeId') = ?1 \
+             WHERE (provider = 'codex' OR json_extract(payload_json, '$.driver') = 'codex') \
+             AND thread_id IS NOT NULL \
+             AND json_extract(payload_json, '$.nativeThreadRef.nativeId') = ?1 \
              ORDER BY updated_at DESC LIMIT 1",
             [session_id],
             |row| row.get::<_, String>(0),
@@ -167,9 +176,10 @@ pub fn plan(session: &SessionState) -> Target {
         };
     }
     // T3 Code は t3code://threads/<環境の id>/<スレッドの id> を受け取ると、画面をそのスレッドへ移して
-    // ウィンドウを前面に出す（T3 Code 0.1.16 のアプリの中のコードで確認した経路で、公開の仕様ではない）。
+    // ウィンドウを前面に出す（T3 Code 0.1.16〜0.1.17 のアプリの中のコードで確認した経路で、公開の仕様ではない）。
     // Claude Code と agy のスレッドはフックの環境から、Codex のスレッドは with_t3_thread で T3 Code の
-    // 状態の記録から補う。
+    // 状態の記録から補う。スレッドの id は UUID に限らず `mcp:launch:<64桁の16進数>` や
+    // `import:<プロバイダ>:<UUID>` のように `:` を含む形もあるため、`:` は `%3A` へ符号化して渡す。
     if matches!(
         session.provider,
         Provider::Claude | Provider::Codex | Provider::Antigravity
@@ -177,10 +187,14 @@ pub fn plan(session: &SessionState) -> Target {
         && let Some(t) = origin
             .t3_thread
             .as_ref()
-            .filter(|t| is_plain_id(&t.environment_id) && is_plain_id(&t.thread_id))
+            .filter(|t| is_plain_id(&t.environment_id) && is_t3_thread_id(&t.thread_id))
     {
         return Target::Link {
-            url: format!("t3code://threads/{}/{}", t.environment_id, t.thread_id),
+            url: format!(
+                "t3code://threads/{}/{}",
+                t.environment_id,
+                t.thread_id.replace(':', "%3A")
+            ),
         };
     }
     if origin.window.is_some() || !origin.ancestors.is_empty() {
@@ -230,13 +244,22 @@ pub fn plan(session: &SessionState) -> Target {
 }
 
 // URL に埋めて OS に渡すので、アプリが受け付ける形（Claude のアプリの /^local_[A-Za-z0-9-]{1,64}$/）
-// だけを通す。T3 Code の二つの id は UUID なので、同じ文字の範囲に収まる。
+// だけを通す。T3 Code の環境の id は UUID なので同じ文字の範囲に収まる。
 fn is_desktop_session(id: &str) -> bool {
     id.strip_prefix("local_").is_some_and(is_plain_id)
 }
 
 fn is_plain_id(id: &str) -> bool {
     (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+}
+
+// T3 Code のスレッドの id は UUID のほか、`mcp:launch:<64桁の16進数>`（75 文字）や `mcp:<UUID>`、
+// `import:<プロバイダ>:<UUID>` の形もある（T3 Code 0.1.17 の状態の記録とコードで確認した）。
+fn is_t3_thread_id(id: &str) -> bool {
+    (1..=256).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b':'))
 }
 
 // OpenCode の端末の画面がターミナルに付けるタイトル。40 文字（JavaScript の文字列の長さで、UTF-16 の
@@ -958,6 +981,33 @@ mod tests {
                 t3(Provider::Antigravity, "a3b6-4d68", "e444-5982"),
                 link("t3code://threads/a3b6-4d68/e444-5982"),
             ),
+            (
+                "t3 code with mcp launch thread id",
+                t3(
+                    Provider::Codex,
+                    "a3b6-4d68",
+                    "mcp:launch:382038032515643ec21a6fbaafadcadd1fcb89a40c29edbfe16ce851c01e8785",
+                ),
+                link(
+                    "t3code://threads/a3b6-4d68/mcp%3Alaunch%3A382038032515643ec21a6fbaafadcadd1fcb89a40c29edbfe16ce851c01e8785",
+                ),
+            ),
+            (
+                "t3 code with imported thread id",
+                t3(
+                    Provider::Claude,
+                    "a3b6-4d68",
+                    "import:claudeAgent:01cc7987-9102-4690-84b4-8a125b277a12",
+                ),
+                link(
+                    "t3code://threads/a3b6-4d68/import%3AclaudeAgent%3A01cc7987-9102-4690-84b4-8a125b277a12",
+                ),
+            ),
+            (
+                "t3 code bad thread id",
+                t3(Provider::Codex, "a3b6-4d68", "mcp:launch:../evil"),
+                app(T3CODE),
+            ),
             // 端末の手がかりがあるのは、ChatGPT のアプリの中ではなく端末で動く Codex である。
             (
                 "codex in a terminal",
@@ -1040,5 +1090,85 @@ mod tests {
                 "{title:?}"
             );
         }
+    }
+
+    #[test]
+    fn t3_codex_thread_reads_default_custom_and_mcp_launch_rows() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("environment-id"),
+            "a3b64d68-23fe-4986-aba3-4ed51679cf3e\n",
+        )
+        .unwrap();
+        let conn = Connection::open(dir.path().join("statev2.sqlite")).unwrap();
+        conn.execute_batch(
+            "CREATE TABLE orchestration_v2_projection_provider_threads (
+                provider_thread_id TEXT PRIMARY KEY,
+                thread_id TEXT,
+                provider TEXT NOT NULL,
+                updated_at TEXT NOT NULL,
+                payload_json TEXT NOT NULL
+            );",
+        )
+        .unwrap();
+        let rows = [
+            (
+                "pt1",
+                Some("21716c94-3420-4c4b-bb37-3d7171c7132e"),
+                "codex",
+                "2026-12-19T18:45:00.000Z",
+                r#"{"driver":"codex","nativeThreadRef":{"nativeId":"01a28ce4-f0fd-7b51-9d08-d229fb733a11"}}"#,
+            ),
+            // NULL thread_id の新しい行があっても、有効なスレッド行を引ける。
+            (
+                "pt2",
+                None,
+                "codex",
+                "2026-12-19T18:46:00.000Z",
+                r#"{"driver":"codex","nativeThreadRef":{"nativeId":"01a28ce4-f0fd-7b51-9d08-d229fb733a11"}}"#,
+            ),
+            (
+                "pt3",
+                Some("mcp:launch:382038032515643ec21a6fbaafadcadd1fcb89a40c29edbfe16ce851c01e8785"),
+                "codex-work",
+                "2026-12-19T18:45:00.055Z",
+                r#"{"driver":"codex","nativeThreadRef":{"nativeId":"01a28d08-bb99-7f81-bb81-c32dc195d1d1"}}"#,
+            ),
+            (
+                "pt4",
+                Some("49705e1f-a0e9-4408-8247-57f73c0259c9"),
+                "claudeAgent",
+                "2026-12-19T18:45:00.000Z",
+                r#"{"driver":"claudeAgent","nativeThreadRef":{"nativeId":"01a28d08-bb99-7f81-bb81-c32dc195d1d1"}}"#,
+            ),
+        ];
+        for (id, thread_id, provider, updated_at, payload) in rows {
+            conn.execute(
+                "INSERT INTO orchestration_v2_projection_provider_threads \
+                 (provider_thread_id, thread_id, provider, updated_at, payload_json) \
+                 VALUES (?1, ?2, ?3, ?4, ?5)",
+                rusqlite::params![id, thread_id, provider, updated_at, payload],
+            )
+            .unwrap();
+        }
+        drop(conn);
+
+        assert_eq!(
+            t3_codex_thread_in(dir.path(), "01a28ce4-f0fd-7b51-9d08-d229fb733a11"),
+            Some(T3Thread {
+                environment_id: "a3b64d68-23fe-4986-aba3-4ed51679cf3e".into(),
+                thread_id: "21716c94-3420-4c4b-bb37-3d7171c7132e".into(),
+            })
+        );
+        assert_eq!(
+            t3_codex_thread_in(dir.path(), "01a28d08-bb99-7f81-bb81-c32dc195d1d1"),
+            Some(T3Thread {
+                environment_id: "a3b64d68-23fe-4986-aba3-4ed51679cf3e".into(),
+                thread_id:
+                    "mcp:launch:382038032515643ec21a6fbaafadcadd1fcb89a40c29edbfe16ce851c01e8785"
+                        .into(),
+            })
+        );
+        assert_eq!(t3_codex_thread_in(dir.path(), "unknown"), None);
     }
 }

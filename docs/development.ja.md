@@ -702,7 +702,7 @@ OpenCode v2 プラグイン（`plugins/marimo.js`）は、TUI ではなく会話
 
 - macOS 基本: 環境変数 `__CFBundleIdentifier` を使用。未設定時（Codex デスクトップアプリ等）は祖先プロセスをたどり、最外部アプリ（`LSBackgroundOnly` アプリは除外）の `Info.plist` から bundle id を取得。なお不明な Codex は rollout の `originator == "Codex Desktop"` から `com.openai.codex` と判定。
 - Claude デスクトップ（Code タブ）: 環境変数 `CLAUDE_CODE_HOST_SESSION_ID`（`local_`＋英数字・ハイフン 64 文字以内）を `desktop_session` として記録し、`claude://code/continue?session=` で開く（非公開仕様、形式外は前面表示のみ）。
-- T3 Code（Claude Code / agy / Codex のスレッド）: Claude Code と agy は、環境変数 `T3CODE_THREAD_ID`（`__CFBundleIdentifier=com.t3tools.t3code`、T3 Code 0.1.16 確認）と `userdata/environment-id` を `t3_thread` として記録し、`t3code://threads/<env>/<thread>` で開く（非公開仕様）。Codex は一つの app-server を複数のスレッドで使い回すため環境変数からはスレッドが決まらず、行を押したときに T3 Code の状態の DB（`userdata/statev2.sqlite`、非公開の表の形）を読み取り専用で開き、Codex の会話の id を持つスレッドを引く。
+- T3 Code（Claude Code / agy / Codex のスレッド）: Claude Code と agy は、環境変数 `T3CODE_THREAD_ID`（`__CFBundleIdentifier=com.t3tools.t3code`、T3 Code 0.1.16〜0.1.17 確認）と `userdata/environment-id` を `t3_thread` として記録し、`t3code://threads/<env>/<thread>` で開く（非公開仕様。スレッド ID は UUID のほか `mcp:launch:…` や `import:…` の形もあるため `:` は `%3A` へ符号化する）。Codex は一つの app-server を複数のスレッドで使い回すため環境変数からはスレッドが決まらず、行を押したときに T3 Code の状態の DB（`userdata/statev2.sqlite`、非公開の表の形）を読み取り専用で開き、Codex の会話の id を持つスレッドを引く。
   - T3 Code が `delegate_task` などで作成した子のスレッドは、`T3CODE_THREAD_ID` が UUID ではなく `thread:delegated-task:…` や `thread:subagent:…` の形になる（非公開仕様）。子を任せた親のスレッドの行が作業中を示すため、Claude Code と agy では、この形の id を持つ会話の行を作成しない。Codex の子は rollout の `thread_source` が `subagent` であるため、元から除外される。
 
 ### クリックの透過
