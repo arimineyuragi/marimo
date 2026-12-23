@@ -36,6 +36,10 @@ export class Acknowledged {
     this.onChange([...this.keys]);
   }
 
+  delete(key: string): void {
+    if (this.keys.delete(key)) this.onChange([...this.keys]);
+  }
+
   has(session: SessionState): boolean {
     return this.keys.has(triggerKey(session));
   }

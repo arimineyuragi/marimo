@@ -133,7 +133,7 @@ async function applySnapshot(next: Snapshot): Promise<void> {
   redrawPanel();
 }
 
-// 見たと示したトリガーが増えたら、集約をやり直して表情、吹き出し、パネルへ反映する。
+// 見たと示したトリガーが変わったら、集約をやり直して表情、吹き出し、パネルへ反映する。
 function refreshAcknowledged(): void {
   if (snapshot) {
     shown = withAcknowledged(snapshot, acknowledged);
@@ -234,7 +234,7 @@ function redrawPanel(): void {
     codex: usageTools.codex ? (shown?.codex_rate_limits ?? null) : null,
     antigravity: usageTools.antigravity ? (shown?.antigravity_rate_limits ?? null) : null,
   };
-  const actions = { select: selectSession, markRead, toggleToday };
+  const actions = { select: selectSession, markRead, markUnread, toggleToday };
   renderPanel(panelElements, view, limits, appIcons, now, actions, todayOpen, panelDisplay.show_character);
   systemUsage.show(panelDisplay.show_system_usage && !view.collapsed);
   placeBubble();
@@ -279,6 +279,15 @@ function releaseKeptRead(): void {
 function markRead(session: SessionState): void {
   acknowledge(session);
   if (bubbleModel.view?.key === triggerKey(session)) bubbleModel.dismiss();
+  refreshAcknowledged();
+}
+
+// 既読を取り消し、行、表情、メニューバーのアイコンを未読のときへ戻す。
+function markUnread(session: SessionState): void {
+  const key = triggerKey(session);
+  keptRead.delete(key);
+  bubbleModel.silence(key);
+  acknowledged.delete(key);
   refreshAcknowledged();
 }
 
@@ -643,11 +652,12 @@ async function openMenu(ctx: ContextTarget = {}): Promise<void> {
   const leading = [];
   if (ctx.session) {
     const s = ctx.session;
-    if (MARKABLE.has(s.status) && !acknowledged.has(s)) {
+    if (MARKABLE.has(s.status)) {
+      const read = acknowledged.has(s);
       leading.push(
         await MenuItem.new({
-          text: t("既読にする", "Mark as Read"),
-          action: () => markRead(s),
+          text: read ? t("未読に戻す", "Mark as Unread") : t("既読にする", "Mark as Read"),
+          action: () => (read ? markUnread(s) : markRead(s)),
         }),
       );
     }

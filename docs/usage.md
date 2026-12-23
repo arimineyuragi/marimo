@@ -86,7 +86,7 @@ Right-clicking the character or panel opens the same menu as the tray icon, minu
 The top items adapt to where you right-click:
 
 - **On a session row**: Replaces the session list with session actions:
-  - **Mark as Read** (unread Done/Error only)
+  - **Mark as Read** (unread Done/Error only) or **Mark as Unread** (read Done/Error only)
   - **Copy Working Directory** (when known)
   - **Remove from List**
 - **On the usage limits row**: Replaces the session list with **Refresh Usage Limits Now**.
@@ -255,7 +255,7 @@ marimo uses the installed desktop app icons for Claude Code, Codex, and Antigrav
 - **Last-update timer**: statusLine updates do not reset this timestamp.
 - **Subagents & cloud threads**: A subagent whose `SubagentStop` never arrives remains counted for 30 minutes or until idle. Cloud-hosted Claude Code threads run no local hooks and do not appear.
 - **Scrolling**: No session count cap. The panel grows upward (stopping below the speech bubble area) in the lower half of the screen, or downward in the upper half, then scrolls smoothly with a thin scrollbar (preserving scroll position on redraw).
-- **Read today**: Appears faintly above usage limits (e.g., "Read today: 3") when Done/Error sessions were marked read today. Click to expand/collapse them (newest first, clickable to jump, no `✓` button; always starts collapsed). Hidden when count is 0.
+- **Read today**: Appears faintly above usage limits (e.g., "Read today: 3") when Done/Error sessions were marked read today. Click to expand/collapse them (newest first, clickable to jump, hover for a **↩** button that [marks them unread](#marking-done-and-error-as-read); always starts collapsed). Hidden when count is 0.
 - **Title caveat**: See [How titles and context usage are read](development.md#how-titles-and-context-usage-are-read). Code tab titles come from an undocumented format and may break across Claude Code updates.
 
 </details>
@@ -340,6 +340,12 @@ Done and Error sessions are marked as read and collapsed by any of the following
 - `Option`-click (Windows: `Alt`-click) the row or bubble (no jump)
 
 **Waiting** sessions stay visible until approved or their state changes (`Option`/`Alt`-click only dismisses the bubble).
+
+A read row can be marked unread again from the "Read today" list, or while it is still faintly in place, by any of the following (no jump). The row, character expression, and menu bar (or notification area) icon return to their unread state, but the bubble does not reappear.
+
+- Hover the row and click the **↩** button at the right edge
+- `Option`-click (Windows: `Alt`-click) the row
+- Right-click the row and choose **Mark as Unread**
 
 <details>
 <summary>Read-state details (hover delay, persistence, SessionEnd retention)</summary>

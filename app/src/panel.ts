@@ -47,15 +47,16 @@ const BUNDLED_ICON: Partial<Record<Provider, string>> = {
 export interface RowActions {
   select: (session: SessionState) => void;
   markRead: (session: SessionState) => void;
+  markUnread: (session: SessionState) => void;
   /** 今日の既読の行を押したときに、その下の一覧を開閉する。 */
   toggleToday: () => void;
 }
 
-// 移動せずに既読にする修飾キー。macOS の Option と、それ以外の Alt は同じ altKey で届く。
+// 移動せずに既読と未読を切り替える修飾キー。macOS の Option と、それ以外の Alt は同じ altKey で届く。
 export const READ_KEY = navigator.userAgent.includes("Mac") ? "Option" : "Alt";
 
-function press(e: MouseEvent, session: SessionState, actions: RowActions): void {
-  if (e.altKey) actions.markRead(session);
+function press(e: MouseEvent, session: SessionState, read: boolean, actions: RowActions): void {
+  if (e.altKey) (read ? actions.markUnread : actions.markRead)(session);
   else actions.select(session);
 }
 
@@ -136,8 +137,7 @@ export function onScrollbar(e: MouseEvent): boolean {
 /** 行のコンテキスト使用率の出し方を決める表示の設定。 */
 type ContextView = Pick<PanelView, "numbers" | "contextUnit">;
 
-// 折りたたんだ既読の完了とエラーは 1 行の件数にまとめ、押すとその下に既読の行と同じ薄さで並べる。もう既読なので
-// 既読にするボタンは出さない。
+// 折りたたんだ既読の完了とエラーは 1 行の件数にまとめ、押すとその下に既読の行と同じ薄さで並べる。
 function todayChildren(
   plan: PanelPlan,
   icons: AppIcons,
@@ -173,7 +173,7 @@ function todayChildren(
 // 行は広げない。広げるレイヤーを重ねると、押したときにレイヤーの開閉とクリックが競り、1 回で移動できないことがある。
 // チャットのタイトル、ツール、要約の全文、コマンドは title のツールチップで読める。
 // 2 段の行では、どのツールのセッションかを示すマークを 2 段目の左に置き、名前より一段下げて行の高さを変えない。
-// まだ見ていない完了とエラーの行は、マウスを載せている間だけ時間の場所に既読にするボタンを出し、アプリを開かずに折りたためるようにする。
+// 完了とエラーの行は、マウスを載せている間だけ時間の場所に既読と未読を切り替えるボタンを出し、アプリを開かずに折りたたみ、元にも戻せるようにする。
 function renderRow(
   s: SessionState,
   read: boolean,
@@ -194,7 +194,7 @@ function renderRow(
   row.dataset.tipSlow = "";
   row.addEventListener("click", (e) => {
     e.stopPropagation();
-    press(e, s, actions);
+    press(e, s, read, actions);
   });
 
   const folder = el("span", "folder", folderName(s));
@@ -220,14 +220,14 @@ function renderRow(
     renderSummary(s, summary),
     renderAge(s.updated_at, now),
   );
-  if (MARKABLE.has(s.status) && !read) {
+  if (MARKABLE.has(s.status)) {
     row.classList.add("markable");
-    row.append(markReadButton(s, actions));
+    row.append(readButton(s, read, actions));
   }
   return row;
 }
 
-// 未読の完了とエラーの行では、マウスを載せると既読にするボタンがコンテキスト使用率の上に重なり、バーのツールチップを
+// 完了とエラーの行では、マウスを載せると既読と未読を切り替えるボタンがコンテキスト使用率の上に重なり、バーのツールチップを
 // 読めなくなる。そこで行のツールチップにもコンテキストを入れる。
 function rowTooltip(s: SessionState, provider: Provider, summary: string): string {
   const tool = isProjectThread(s)
@@ -262,17 +262,23 @@ function renderSummary(s: SessionState, summary: string): HTMLElement {
   return line;
 }
 
-function markReadButton(s: SessionState, actions: RowActions): HTMLElement {
-  const button = el("button", "row-read", "✓");
+function readButton(s: SessionState, read: boolean, actions: RowActions): HTMLElement {
+  // U+FE0E は、矢印がカラーの絵文字で描かれるのを防ぐ。
+  const button = el("button", "row-read", read ? "↩\uFE0E" : "✓");
   button.type = "button";
-  button.dataset.tip = t(
-    `既読にする（アプリは開きません。${READ_KEY} を押しながらセッションをクリックしても同じです）`,
-    `Mark as read without opening the app (same as ${READ_KEY}-clicking the session)`,
-  );
-  button.setAttribute("aria-label", t("既読にする", "Mark as read"));
+  button.dataset.tip = read
+    ? t(
+        `未読に戻す（${READ_KEY} を押しながらセッションをクリックしても同じです）`,
+        `Mark as unread (same as ${READ_KEY}-clicking the session)`,
+      )
+    : t(
+        `既読にする（アプリは開きません。${READ_KEY} を押しながらセッションをクリックしても同じです）`,
+        `Mark as read without opening the app (same as ${READ_KEY}-clicking the session)`,
+      );
+  button.setAttribute("aria-label", read ? t("未読に戻す", "Mark as unread") : t("既読にする", "Mark as read"));
   button.addEventListener("click", (e) => {
     e.stopPropagation();
-    actions.markRead(s);
+    (read ? actions.markUnread : actions.markRead)(s);
   });
   return button;
 }
