@@ -188,6 +188,7 @@ export function formValues(state: SettingsState): FormValues {
     show_numbers: display.show_numbers,
     context_unit: display.context_unit,
     show_projection: display.show_projection,
+    show_system_usage: display.show_system_usage,
     row_order: display.row_order,
     panel_opacity: String(opacityPercent(display.panel_opacity)),
     panel_scale: String(display.panel_scale),
@@ -244,6 +245,7 @@ export function requestFor(control: FormControl, phase: "input" | "change"): Set
     case "show_character":
     case "show_numbers":
     case "show_projection":
+    case "show_system_usage":
     case "hide_keeps_limits":
       return { kind: "display", patch: { [name]: checked } };
     case "panel_collapsed":

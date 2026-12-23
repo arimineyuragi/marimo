@@ -243,6 +243,7 @@ body {
 
 #panel[hidden],
 #rows[hidden],
+#system[hidden],
 #limits[hidden] {
   display: none;
 }
@@ -251,6 +252,7 @@ body {
   min-height: 0;
 }
 
+#system,
 #limits {
   flex: none;
 }
@@ -662,6 +664,62 @@ body {
   width: auto;
 }
 
+/* CPU とメモリの使用率。直近の約 1 分の推移と今の値を、左右に等しい幅で並べる。バーで表す利用制限やコンテキスト
+   使用率と見分けがつくよう、グラフは色を付けずに描く。 */
+#system {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: calc(10 * var(--u));
+  font-size: calc(10 * var(--u));
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+.system-cell {
+  display: flex;
+  align-items: center;
+  gap: calc(5 * var(--u));
+  min-width: 0;
+}
+
+.system-label {
+  opacity: 0.7;
+}
+
+.system-graph {
+  flex: 1;
+  min-width: 0;
+  height: calc(12 * var(--u));
+  overflow: visible;
+}
+
+.system-line {
+  fill: none;
+  stroke: #d4d4d8;
+  stroke-width: 1;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.system-area {
+  fill: rgba(212, 212, 216, 0.28);
+}
+
+/* 桁数でグラフの幅が変わらないよう、100% の幅を取っておく。 */
+.system-value {
+  min-width: calc(26 * var(--u));
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.system-cell.high .system-value {
+  color: var(--waiting);
+}
+
+.system-cell.high .system-line {
+  stroke: var(--waiting);
+}
+
 #limits {
   display: flex;
   align-items: center;
@@ -760,14 +818,15 @@ body {
   opacity: 0.47;
 }
 
-#rows + #limits {
+#system,
+#rows ~ #limits {
   margin-top: calc(4 * var(--u));
   padding-top: calc(4 * var(--u));
   border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 /* 立ち絵とパネルを隠しているときは利用制限の欄だけになるので、リストとの区切りを引かない。 */
-#rows[hidden] + #limits {
+#rows[hidden] ~ #limits {
   margin-top: 0;
   padding-top: 0;
   border-top: none;

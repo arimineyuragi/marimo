@@ -11,6 +11,7 @@ mod limits;
 mod scale;
 mod settings;
 mod shortcuts;
+mod system_usage;
 mod tray;
 mod update;
 mod watch;
@@ -44,6 +45,7 @@ struct AppState {
     // 起動時と設定を変えたときに決める。OS の言語を起動中に変えても、次の起動まで反映しない。
     language: Mutex<LanguageState>,
     usage_refresh: Arc<limits::UsageRefresh>,
+    system_usage: Arc<system_usage::SystemUsageState>,
     shortcuts: shortcuts::ShortcutStateStore,
 }
 
@@ -106,11 +108,14 @@ fn resize(app: &AppHandle, scale: f64, aspect: f64) {
     window_pos::resize_keeping_corner(&window, (w, h), state.corner());
 }
 
-/// 立ち絵の有無やパネルの倍率が変わったときだけ、ウィンドウの大きさを合わせ直す。
-pub(crate) fn sync_window_frame(app: &AppHandle, frame: scale::Frame) {
+/// 保存した表示の設定を、Rust が持つものへ反映する。ウィンドウの大きさは、立ち絵の有無やパネルの倍率が
+/// 変わったときだけ合わせ直す。
+pub(crate) fn sync_display(app: &AppHandle, display: scale::PanelDisplay) {
     let Some(state) = app.try_state::<AppState>() else {
         return;
     };
+    state.system_usage.set(display);
+    let frame = display.frame();
     let mut current = state.frame.lock().unwrap_or_else(|e| e.into_inner());
     if *current == frame {
         return;
@@ -222,7 +227,7 @@ fn set_panel_display(
     display: scale::PanelDisplay,
 ) -> Result<(), String> {
     scale::save_panel_display(&state.home, display).map_err(|e| e.to_string())?;
-    sync_window_frame(&app, display.frame());
+    sync_display(&app, display);
     // 右クリックメニューやパネルの切り替えや設定のウィンドウで変えた表示を、トレイのメニューのチェックにも揃える。
     // トレイで選んだ表示はトレイ自身が保存してチェックを付けるので、ここは通らない。
     if let Some(tray) = state.tray.get() {
@@ -485,6 +490,8 @@ fn main() {
     let initial_scale = scale::load(&home);
     let initial_display = scale::load_panel_display(&home).unwrap_or_default();
     let usage_refresh = Arc::new(limits::UsageRefresh::default());
+    let system_usage = Arc::new(system_usage::SystemUsageState::default());
+    system_usage.set(initial_display);
 
     // LaunchAgent は System Events への自動操作の許可を求めずに登録できる。
     // plist の名前は既定だと製品名の marimo になり、同名の別アプリと重なりうるので
@@ -524,6 +531,7 @@ fn main() {
             corner: Mutex::new(window_pos::Corner::default()),
             language: Mutex::new(LanguageState::load(&home)),
             usage_refresh: usage_refresh.clone(),
+            system_usage: system_usage.clone(),
             shortcuts: shortcuts::ShortcutStateStore::default(),
         })
         .invoke_handler(tauri::generate_handler![
@@ -605,6 +613,7 @@ fn main() {
             limits::spawn_codex(app.handle().clone(), home.clone(), usage_refresh.clone());
             limits::spawn_claude(app.handle().clone(), home.clone(), usage_refresh.clone());
             limits::spawn_antigravity(app.handle().clone(), home.clone(), usage_refresh);
+            system_usage::spawn(app.handle().clone(), system_usage, hits.clone());
             hit::spawn(app.handle().clone(), window, hits.clone());
             follow_autostart_path(app.handle());
             update::spawn_checker(app.handle().clone());

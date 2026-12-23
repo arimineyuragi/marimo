@@ -75,6 +75,7 @@ describe("formValues", () => {
       show_numbers: false,
       context_unit: "percent",
       show_projection: true,
+      show_system_usage: false,
       row_order: "status",
       panel_opacity: "35",
       panel_scale: "1.15",

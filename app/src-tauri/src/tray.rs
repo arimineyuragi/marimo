@@ -31,6 +31,7 @@ const TOGGLE: &str = "tray:toggle";
 const RESET_POSITION: &str = "tray:reset-position";
 const SHOW_CHARACTER: &str = "tray:show-character";
 const COLLAPSED: &str = "tray:collapsed";
+const SYSTEM_USAGE: &str = "tray:system-usage";
 // 並べ方の項目の ID は、この接頭辞に RowOrder の保存名を続けたものにする。
 const ORDER_PREFIX: &str = "tray:order-";
 const MARK_ALL_READ: &str = "tray:mark-all-read";
@@ -50,6 +51,7 @@ pub struct Tray {
     reset_position: MenuItem<Wry>,
     show_character: CheckMenuItem<Wry>,
     collapsed: CheckMenuItem<Wry>,
+    system_usage: CheckMenuItem<Wry>,
     orders: Vec<(RowOrder, CheckMenuItem<Wry>)>,
     order_menu: Submenu<Wry>,
     mark_all_read: MenuItem<Wry>,
@@ -106,6 +108,7 @@ impl Tray {
             self.reset_position.set_text(reset_position_label(lang)),
             self.show_character.set_text(show_character_label(lang)),
             self.collapsed.set_text(collapsed_label(lang)),
+            self.system_usage.set_text(system_usage_label(lang)),
             self.order_menu.set_text(order_menu_label(lang)),
             self.mark_all_read.set_text(mark_all_read_label(lang)),
             self.stats.set_text(stats_label(lang)),
@@ -136,6 +139,7 @@ impl Tray {
             self.show_character.set_checked(display.show_character),
             self.collapsed
                 .set_checked(display.panel_style == PanelStyle::Collapsed),
+            self.system_usage.set_checked(display.show_system_usage),
         ]
         .into_iter()
         .chain(
@@ -324,6 +328,10 @@ fn collapsed_label(lang: Lang) -> &'static str {
     lang.pick("パネルを隠す", "Hide Panel")
 }
 
+fn system_usage_label(lang: Lang) -> &'static str {
+    lang.pick("CPU とメモリの使用率を表示", "Show CPU and Memory Usage")
+}
+
 fn order_menu_label(lang: Lang) -> &'static str {
     lang.pick("並べ方", "Sort Order")
 }
@@ -394,6 +402,14 @@ pub fn build(app: &AppHandle, display: PanelDisplay, lang: Lang) -> tauri::Resul
         display.panel_style == PanelStyle::Collapsed,
         None::<&str>,
     )?;
+    let system_usage = CheckMenuItem::with_id(
+        app,
+        SYSTEM_USAGE,
+        system_usage_label(lang),
+        true,
+        display.show_system_usage,
+        None::<&str>,
+    )?;
     let orders = RowOrder::ALL
         .into_iter()
         .map(|order| {
@@ -432,6 +448,7 @@ pub fn build(app: &AppHandle, display: PanelDisplay, lang: Lang) -> tauri::Resul
             &PredefinedMenuItem::separator(app)?,
             &show_character,
             &collapsed,
+            &system_usage,
             &order_menu,
             &PredefinedMenuItem::separator(app)?,
             &mark_all_read,
@@ -470,6 +487,7 @@ pub fn build(app: &AppHandle, display: PanelDisplay, lang: Lang) -> tauri::Resul
         reset_position,
         show_character,
         collapsed,
+        system_usage,
         orders,
         order_menu,
         mark_all_read,
@@ -509,6 +527,10 @@ fn chosen_display(id: &str, current: PanelDisplay) -> Option<PanelDisplay> {
                 PanelStyle::Detail => PanelStyle::Collapsed,
                 PanelStyle::Collapsed => PanelStyle::Detail,
             },
+            ..current
+        }),
+        SYSTEM_USAGE => Some(PanelDisplay {
+            show_system_usage: !current.show_system_usage,
             ..current
         }),
         id => id
@@ -562,7 +584,7 @@ fn on_menu_event(app: &AppHandle, event: MenuEvent) {
                 tray.reflect(saved);
             }
             if saved == next {
-                crate::sync_window_frame(app, saved.frame());
+                crate::sync_display(app, saved);
                 if let Err(e) = app.emit(PANEL_DISPLAY_EVENT, saved) {
                     eprintln!("marimo: cannot send the tray choice: {e}");
                 }

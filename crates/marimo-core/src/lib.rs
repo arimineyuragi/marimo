@@ -11,6 +11,7 @@ pub mod repo;
 pub mod state;
 pub mod stats;
 pub mod store;
+pub mod system;
 pub mod time;
 pub mod transcript;
 // 祖先のたどり方は OS に依らない関数にしてあり、macOS でも試験できるようにする。
