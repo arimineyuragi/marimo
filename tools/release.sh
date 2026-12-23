@@ -120,6 +120,43 @@ wait_run() {
   done
 }
 
+# 失敗したジョブのどれもが、GitHub の実行マシン（ランナー）を割り当てられずに打ち切られたものなら 0 を返す。
+no_runner() {
+  local id="$1" jobs job
+  jobs="$(gh run view "$id" --json jobs --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | .databaseId')" || return 1
+  [[ -n "$jobs" ]] || return 1
+  for job in $jobs; do
+    [[ "$(gh api "repos/{owner}/{repo}/check-runs/$job/annotations" --jq 'any(.[]; .message | contains("not acquired by Runner"))')" == "true" ]] || return 1
+  done
+}
+
+# wait_run と同じ値を返す。ランナーが混んでいると、ジョブは始まらないまま約 15 分で打ち切られる。そのときだけ
+# 失敗したジョブを再実行し、テストやビルドが失敗したときは再実行しない。
+max_reruns=4
+wait_ci() {
+  local id="$1" interval="$2" reruns=0 result attempt now
+  while :; do
+    result=0
+    wait_run "$id" "$interval" || result=$?
+    ((result == 1)) || return "$result"
+    no_runner "$id" || return 1
+    if ((reruns >= max_reruns)); then
+      echo "GitHub のランナーが混んでいて、${max_reruns} 回再実行してもジョブが始まりませんでした" >&2
+      return 1
+    fi
+    reruns=$((reruns + 1))
+    echo "GitHub のランナーが混んでいてジョブが始まらなかったので、再実行します（${reruns}/${max_reruns} 回目）"
+    attempt="$(gh run view "$id" --json attempt --jq .attempt)" || return 2
+    gh run rerun "$id" --failed || return 1
+    # 再実行を頼んだ直後は前の回の結果が返ることがあるので、回数が増えるまで待つ。
+    for _ in $(seq 1 30); do
+      now="$(gh run view "$id" --json attempt --jq .attempt 2>/dev/null || true)"
+      [[ -z "$now" || "$now" == "$attempt" ]] || break
+      sleep 2
+    done
+  done
+}
+
 unreachable() {
   echo "$1 の CI（$2）の状態を GitHub から 10 回続けて取得できませんでした。通信を確かめ、https://github.com/$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null || echo '<リポジトリ>')/actions/runs/$2 で結果を確認してください。"
 }
@@ -139,7 +176,7 @@ if [[ "$branch" == "main" ]]; then
   fi
   echo "main の CI（${main_run}）がテストとビルドを終えるのを待っています"
   waited=0
-  wait_run "$main_run" 30 || waited=$?
+  wait_ci "$main_run" 30 || waited=$?
   ((waited != 2)) || fail "$(unreachable main "$main_run") タグは付けていません。"
   ((waited == 0)) ||
     fail "main の CI（${main_run}）が失敗しました。gh run view $main_run --log-failed で理由を確認し、直してからバージョンを変えずにもう一度実行してください（バージョンのコミットは main に残っています）。タグは付けていません。"
@@ -152,7 +189,7 @@ git push -q origin "$tag"
 tag_run="$(run_of "$tag")" || fail "タグの CI の実行が見つかりません。リリースができているかを gh release view $tag で確認してください。"
 echo "タグの CI（${tag_run}）がリリースを公開するのを待っています"
 waited=0
-wait_run "$tag_run" 15 || waited=$?
+wait_ci "$tag_run" 15 || waited=$?
 ((waited != 2)) || fail "$(unreachable タグ "$tag_run")"
 ((waited == 0)) ||
   fail "タグの CI（${tag_run}）が失敗しました。gh run view $tag_run --log-failed で理由を確認してください。"

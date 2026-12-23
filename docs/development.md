@@ -453,7 +453,7 @@ tools/release.sh 0.1.3-beta.2
 2. Updates versions in 4 files plus `Cargo.lock`, commits `Bump the version to <ver>`, and pushes (skips commit if already matching).
 3. Waits for `main` CI to pass, pushes `v<ver>`, waits for release publication, and prints the URL.
 
-Retries dropped connections (stops with a distinct message after 10 consecutive poll errors). If `main` CI fails, stops without tagging—fix, push, and re-run with the same version.
+Retries dropped connections (stops with a distinct message after 10 consecutive poll errors). Reruns the failed jobs automatically, up to 4 times, only when GitHub never assigned them a runner; test and build failures are not rerun. If `main` CI fails, stops without tagging—fix, push, and re-run with the same version.
 
 ### Manual release
 
