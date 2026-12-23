@@ -213,6 +213,7 @@ mod os {
 
 #[cfg(windows)]
 mod os {
+    use std::iter::once;
     use std::ptr::{null, null_mut};
 
     use windows_sys::Win32::Foundation::{CloseHandle, FILETIME, INVALID_HANDLE_VALUE};
@@ -227,8 +228,9 @@ mod os {
     use super::{DiskBytes, Memory};
 
     fn disk_performance(drive: u32) -> Option<DISK_PERFORMANCE> {
-        let path: Vec<u16> = format!(r"\\.\PhysicalDrive{drive}\0")
+        let path: Vec<u16> = format!(r"\\.\PhysicalDrive{drive}")
             .encode_utf16()
+            .chain(once(0))
             .collect();
         // 権限を何も求めずに開けば、管理者でなくても転送量を読める。
         let handle = unsafe {
@@ -340,5 +342,14 @@ mod os {
 
     pub fn memory() -> Option<Memory> {
         None
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    // 開くパスや渡す構造体を間違えても型の検査は通り、値が無いだけに見える。
+    #[test]
+    fn disk_bytes_are_readable_on_windows() {
+        assert!(super::disk_bytes().is_some_and(|disk| disk.read > 0));
     }
 }
