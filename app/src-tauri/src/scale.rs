@@ -195,7 +195,7 @@ impl Default for UsageTools {
 }
 
 /// 立ち絵の有無、行の出し方、並べ方、地の不透明度、パネルの倍率、状態の色の濃さ、数値の出し方、コンテキスト使用率の
-/// 単位、隠すときに利用制限の欄を残すかはどれも独立に選べる。
+/// 単位、隠すときに利用制限の欄を残すか、CPU とメモリの使用率を出すかはどれも独立に選べる。
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct PanelDisplay {
     pub show_character: bool,
@@ -219,6 +219,8 @@ pub struct PanelDisplay {
     /// 利用制限のバーとツールチップに、リセット時の使用率の見込みを出す。
     #[serde(default = "default_show_projection")]
     pub show_projection: bool,
+    #[serde(default)]
+    pub show_system_usage: bool,
 }
 
 fn default_show_projection() -> bool {
@@ -266,6 +268,7 @@ impl Default for PanelDisplay {
             context_unit: ContextUnit::Percent,
             hide_keeps_limits: false,
             show_projection: true,
+            show_system_usage: false,
         }
     }
 }
@@ -347,6 +350,8 @@ struct Display {
     hide_keeps_limits: Option<serde_json::Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     show_projection: Option<serde_json::Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    show_system_usage: Option<serde_json::Value>,
     // 吹き出しの設定も、手で書き損じた値がほかの設定まで巻き込まないよう、型を決めずに受けてから解釈する。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     bubble_waiting: Option<serde_json::Value>,
@@ -483,6 +488,10 @@ pub fn load_panel_display(home: &MarimoHome) -> Option<PanelDisplay> {
         .show_projection
         .as_ref()
         .and_then(serde_json::Value::as_bool);
+    let system_usage = d
+        .show_system_usage
+        .as_ref()
+        .and_then(serde_json::Value::as_bool);
     let legacy = d.panel_mode.as_deref().and_then(legacy_panel_mode);
     if d.show_character.is_none()
         && style.is_none()
@@ -494,6 +503,7 @@ pub fn load_panel_display(home: &MarimoHome) -> Option<PanelDisplay> {
         && unit.is_none()
         && keeps_limits.is_none()
         && projection.is_none()
+        && system_usage.is_none()
         && legacy.is_none()
     {
         return None;
@@ -510,6 +520,7 @@ pub fn load_panel_display(home: &MarimoHome) -> Option<PanelDisplay> {
         context_unit: unit.unwrap_or_default(),
         hide_keeps_limits: keeps_limits.unwrap_or(false),
         show_projection: projection.unwrap_or(true),
+        show_system_usage: system_usage.unwrap_or(false),
     })
 }
 
@@ -525,6 +536,7 @@ pub fn save_panel_display(home: &MarimoHome, display: PanelDisplay) -> io::Resul
         d.context_unit = Some(display.context_unit.as_str().to_owned());
         d.hide_keeps_limits = Some(display.hide_keeps_limits.into());
         d.show_projection = Some(display.show_projection.into());
+        d.show_system_usage = Some(display.show_system_usage.into());
         d.panel_mode = None;
     })
 }
@@ -913,7 +925,7 @@ mod tests {
             serde_json::from_slice(&fs::read(home.display_file()).unwrap()).unwrap();
         assert_eq!(
             saved,
-            serde_json::json!({"scale": 1.3, "show_character": true, "panel_style": "detail", "row_order": "status", "panel_opacity": 0.8, "panel_scale": 1.0, "tint_strength": 1.0, "show_numbers": false, "context_unit": "percent", "hide_keeps_limits": false, "show_projection": true, "future_key": [1]})
+            serde_json::json!({"scale": 1.3, "show_character": true, "panel_style": "detail", "row_order": "status", "panel_opacity": 0.8, "panel_scale": 1.0, "tint_strength": 1.0, "show_numbers": false, "context_unit": "percent", "hide_keeps_limits": false, "show_projection": true, "show_system_usage": false, "future_key": [1]})
         );
     }
 

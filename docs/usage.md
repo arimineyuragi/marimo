@@ -9,7 +9,7 @@ For first-time setup, see [Installation](../README.md#installation) in the READM
 
 - **Basics**: [Starting and quitting](#starting-and-quitting) / [Launching at login](#launching-at-login) / [Menu bar and notification area icon](#menu-bar-and-notification-area-icon) / [Right-click menu](#right-click-menu)
 - **Settings & display**: [Settings](#settings) / [Switching the display](#switching-the-display)
-- **Reading & interacting**: [Reading the panel](#reading-the-panel) / [Jumping to a session](#jumping-to-a-session) / [Marking Done and Error as read](#marking-done-and-error-as-read) / [Speech bubbles](#speech-bubbles) / [Character expressions](#character-expressions) / [Interacting with the character](#interacting-with-the-character) / [Usage limits](#usage-limits)
+- **Reading & interacting**: [Reading the panel](#reading-the-panel) / [Jumping to a session](#jumping-to-a-session) / [Marking Done and Error as read](#marking-done-and-error-as-read) / [Speech bubbles](#speech-bubbles) / [Character expressions](#character-expressions) / [Interacting with the character](#interacting-with-the-character) / [Usage limits](#usage-limits) / [CPU and memory usage](#cpu-and-memory-usage)
 - **Maintenance**: [Updating](#updating) / [Troubleshooting](#troubleshooting) / [Uninstalling](#uninstalling)
 
 ---
@@ -70,6 +70,7 @@ The icon is colored only when a session needs your attention. Waiting takes prio
 | Reset Position | Clears saved position and moves window back to lower-right of main monitor (shows it if hidden) |
 | Show Character | Toggles character and speech bubbles ([Switching the display](#switching-the-display)) |
 | Hide Panel | Toggles panel visibility ([Switching the display](#switching-the-display)) |
+| Show CPU and Memory Usage | Toggles the CPU and memory row ([CPU and memory usage](#cpu-and-memory-usage)) |
 | Sort Order | Picks **Start Time**, **Status**, or **Last Update** ([Sort order](#sort-order)) |
 | Mark All as Read | Marks all unread Done and Error sessions as read (disabled when none exist) |
 | Update Available: X | Shown only when a newer stable version exists; opens **Updates** in Settings |
@@ -103,6 +104,7 @@ All changes take effect and save immediately (see [Files and data](development.m
 | **Display** | Always show numbers | Displays percentages beside context and usage limit bars (default: off—tooltip on hover) |
 | **Display** | Context usage | **Percentage** (bar, or tokens if limit unknown) or **Token count** (default: Percentage) |
 | **Display** | Show projected usage limits | Displays projected usage at reset on bars and tooltips (default: on) |
+| **Display** | Show CPU and memory usage | Shows a CPU and memory row above the usage limits (default: off; [CPU and memory usage](#cpu-and-memory-usage)) |
 | **Display** | Sort order | **Start time** / **Status** / **Last update** ([Sort order](#sort-order)) |
 | **Display** | Background opacity / Panel size / Status color strength | Sliders to tune appearance (details below) |
 | **Display** | Window position | **Reset to Default Position** returns window to lower-right of main monitor |
@@ -196,7 +198,7 @@ All sliders preview live while dragging and save on mouse release.
 By default, both the character and the panel are visible. **Show Character** is on and **Hide Panel** is off. You can change either setting independently. Changes made in either menu or in Settings are saved and kept in sync.
 
 - **Hide Panel** (also toggled by clicking the character):
-  - Hides the entire panel (including usage limits), leaving only the character. Expressions and speech bubbles continue normally.
+  - Hides the entire panel (including the usage limits and CPU and memory rows), leaving only the character. Expressions and speech bubbles continue normally.
   - Enable **Keep usage limits when hiding the panel** in Settings to keep just the usage limits row visible.
   - If the character is also hidden, the usage limits row (or a faint "Panel hidden" line if no limits exist) stays visible so you still have something to drag.
 - **Show Character off**:
@@ -435,6 +437,19 @@ Shows stacked thin bars (5-hour above 7-day), changing color at ≥ 80%. Shown e
 - **Antigravity staleness**: Setting a refresh interval longer than 30 minutes causes Antigravity values to appear faded during the latter part of each interval.
 
 </details>
+
+---
+
+## CPU and memory usage
+
+Turn on **Show CPU and memory usage** in Settings, or the same item in either menu (default: off), to show the CPU and memory usage of the whole computer above the usage limits row. Each has a graph of roughly the last minute and the current value, updated every 2 seconds.
+
+- **CPU**: 100% means all cores are fully busy. Changes color at 90% or above.
+- **Memory**: Hover to see the amount used and installed (e.g. `12.7 / 24 GB`).
+  - **macOS**: Counts app, wired, and compressed memory as used, like **Memory Used** in Activity Monitor. Changes color when memory pressure reaches the warning level.
+  - **Windows**: Counts installed minus available memory as used, like Task Manager. Changes color at 90% or above.
+- Hiding the panel also hides this row. Nothing is measured while the panel or the window is hidden.
+- On Linux the values are unavailable and shown as `–`.
 
 ---
 

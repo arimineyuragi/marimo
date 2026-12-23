@@ -14,6 +14,7 @@ const OFFSET = 14;
  */
 export class Tooltip {
   private cursor: Point | null = null;
+  private target: HTMLElement | null = null;
   private text: string | null = null;
   private timer: number | undefined;
 
@@ -24,13 +25,23 @@ export class Tooltip {
     this.apply();
   }
 
-  /** 描き直して要素が入れ替わっても、同じ文字なら出したままにする。 */
+  /**
+   * 描き直して要素が入れ替わっても、同じ文字なら出したままにする。同じ要素のまま文字だけが変わったときは、
+   * 消して待ち直さずに文字を差し替え、値が続けて届く要素でも読めるようにする。
+   */
   apply(): void {
     const hit = this.cursor ? document.elementFromPoint(this.cursor.x, this.cursor.y) : null;
-    const target = hit?.closest<HTMLElement>("[data-tip]");
+    const target = hit?.closest<HTMLElement>("[data-tip]") ?? null;
     const text = target?.dataset.tip || null;
+    const sameTarget = target !== null && target === this.target;
+    this.target = target;
     if (text === this.text) return;
+    const updating = sameTarget && text !== null && this.text !== null;
     this.text = text;
+    if (updating) {
+      if (!this.node.hidden) this.show();
+      return;
+    }
     this.hide();
     const delay = target?.dataset.tipSlow !== undefined ? SLOW_DELAY_MS : DELAY_MS;
     if (text) this.timer = window.setTimeout(() => this.show(), delay);

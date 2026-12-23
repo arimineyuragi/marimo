@@ -43,6 +43,7 @@ import {
   type SettingsRequest,
   type SettingsState,
 } from "./settingsProtocol";
+import { SYSTEM_USAGE_EVENT, SystemUsageRow, type SystemUsage } from "./systemUsage";
 import { DEFAULT_USAGE_TOOLS, type AppIcons, type Dialogue, type SessionState, type Snapshot, type UsageTools } from "./types";
 
 const CHARACTER_ROOT = new URL("/character/", window.location.href).href;
@@ -84,6 +85,7 @@ const bubble = new Bubble(bubbleNode, (e) => {
 const hits = new HitReporter(collectHitRegions);
 const rowHover = new RowHover(panelElements.panel);
 const tooltip = new Tooltip($("tip"));
+const systemUsage = new SystemUsageRow($("system"));
 
 let renderer: CharacterRenderer | undefined;
 // manifest を読めなかったキャラクターは選んでも出せないので、読めたものだけを設定のウィンドウに並べる。
@@ -234,6 +236,7 @@ function redrawPanel(): void {
   };
   const actions = { select: selectSession, markRead, toggleToday };
   renderPanel(panelElements, view, limits, appIcons, now, actions, todayOpen, panelDisplay.show_character);
+  systemUsage.show(panelDisplay.show_system_usage && !view.collapsed);
   placeBubble();
   rowHover.apply();
   tooltip.apply();
@@ -467,6 +470,10 @@ function setShowCharacter(show: boolean): void {
 
 function togglePanel(): void {
   setPanelDisplay({ ...panelDisplay, panel_style: panelDisplay.panel_style === "collapsed" ? "detail" : "collapsed" });
+}
+
+function toggleSystemUsage(): void {
+  setPanelDisplay({ ...panelDisplay, show_system_usage: !panelDisplay.show_system_usage });
 }
 
 function setRowOrder(order: RowOrder): void {
@@ -711,6 +718,11 @@ async function openMenu(ctx: ContextTarget = {}): Promise<void> {
       checked: panelDisplay.panel_style === "collapsed",
       action: togglePanel,
     }),
+    await CheckMenuItem.new({
+      text: t("CPU とメモリの使用率を表示", "Show CPU and Memory Usage"),
+      checked: panelDisplay.show_system_usage,
+      action: toggleSystemUsage,
+    }),
     await Submenu.new({ text: t("並べ方", "Sort Order"), items: sortItems }),
     await PredefinedMenuItem.new({ item: "Separator" }),
     await MenuItem.new({
@@ -897,6 +909,10 @@ async function start(): Promise<void> {
     rowHover.setCursor(e.payload);
     tooltip.setCursor(e.payload);
     releaseKeptRead();
+  });
+  await listen<SystemUsage>(SYSTEM_USAGE_EVENT, (e) => {
+    systemUsage.push(e.payload, Date.now());
+    tooltip.apply();
   });
   // 最初のスナップショットより先に戻さないと、既読の完了やエラーの吹き出しが一度出てしまう。
   acknowledged.restore(

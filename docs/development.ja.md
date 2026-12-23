@@ -285,6 +285,7 @@ agy はフック終了まで処理が止まるため、状態決定に必要な 
 | `context_unit` | `"percent"` / `"tokens"` | `"percent"` |
 | `hide_keeps_limits` | パネル非表示時に利用制限欄を残す | `false` |
 | `show_projection` | 利用制限の予測線・見込み表示 | `true` |
+| `show_system_usage` | CPU とメモリの使用率の表示 | `false` |
 | `bubble_waiting` / `bubble_done` / `bubble_error` | 各状態の吹き出し表示 | すべて `true` |
 | `bubble_seconds` | 自動消去秒数（0〜3600、0＝手動閉じまで） | `0`（上限超はクランプ） |
 | `usage_refresh_minutes` | 利用制限再取得間隔（分、0〜1440、0＝しない） | `0`（上限超はクランプ） |
@@ -314,6 +315,7 @@ marimo の最優先原則は、対応ツールの作業を一切妨げないこ�
 | 会話ログ / rollout / DB | タイトル・トークン数・利用制限・サブエージェント／承認状態の判定に必要な最小範囲のみ（資格情報・認証トークンは一切読まない） |
 | `~/.claude.json` | 30 秒ごとに更新時刻を確認し、変化時のみ `cachedUsageUtilization` とアカウント照合用 `oauthAccount.accountUuid` を読み取り（アカウント ID は記録しない。トークンは読まない） |
 | OS 言語・アプリアイコン | 未設定時の OS 言語、および起動時 1 回のみ OS 経由で取得する対応アプリの実アイコン（メモリ保持のみでファイル書き出しなし） |
+| CPU・メモリ | 使用率の欄の表示中のみ、パソコン全体の CPU 時間とメモリ量を 2 秒ごとに OS から取得（プロセスごとの値は読まず、ファイルにも書き出さない） |
 
 <details>
 <summary>各ツールで読み取るファイルと範囲の詳細</summary>
@@ -350,7 +352,7 @@ GUI アプリはターミナルの `PATH` を引き継がないため、`PATH` �
 
 | パス | 役割 |
 | --- | --- |
-| `crates/marimo-core` | 状態モデル・集約・ファイル I/O・各ツール入力変換とログ読取・プロセス生存確認・リポジトリ名判定・Windows ウィンドウ前面化／アイコン取得・言語判定（Windows API 呼出はすべてここ） |
+| `crates/marimo-core` | 状態モデル・集約・ファイル I/O・各ツール入力変換とログ読取・プロセス生存確認・リポジトリ名判定・Windows ウィンドウ前面化／アイコン取得・CPU とメモリの使用率取得・言語判定（Windows API 呼出はすべてここ） |
 | `crates/marimo-hook` | 各ツールから呼ばれる CLI。OpenCode プラグイン雛形 `src/opencode_plugin.js` を埋め込み |
 | `app/src-tauri` | Tauri v2 バックエンド（Rust）。ファイル監視、利用制限取得、ウィンドウ制御、トレイアイコン、クリック透過、セッション移動、macOS アイコン取得 |
 | `app/src` | UI（バニラ TypeScript、フレームワーク不使用） |

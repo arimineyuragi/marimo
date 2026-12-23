@@ -90,7 +90,7 @@ export function isEmpty(plan: PanelPlan): boolean {
 
 /**
  * パネルを出すかどうかは、立ち絵を出すかどうかとは独立に選べる。collapsed ではパネルごと隠す。ただし立ち絵も
- * 隠しているときと hide_keeps_limits を選んだときは、セッションの行と今日の既読だけを隠し、利用制限の欄を残す。
+ * 隠しているときと hide_keeps_limits を選んだときは、セッションの行と今日の既読と CPU とメモリの使用率だけを隠し、利用制限の欄を残す。
  */
 export type PanelStyle = "detail" | "collapsed";
 
@@ -123,6 +123,8 @@ export interface PanelDisplay {
   hide_keeps_limits: boolean;
   /** 利用制限のバーとツールチップに、リセット時の使用率の見込みを出す。 */
   show_projection: boolean;
+  /** CPU とメモリの使用率の欄を、利用制限の欄の上に出す。 */
+  show_system_usage: boolean;
 }
 
 export const DEFAULT_PANEL_DISPLAY: PanelDisplay = {
@@ -136,6 +138,7 @@ export const DEFAULT_PANEL_DISPLAY: PanelDisplay = {
   context_unit: "percent",
   hide_keeps_limits: false,
   show_projection: true,
+  show_system_usage: false,
 };
 
 export interface PanelView {
