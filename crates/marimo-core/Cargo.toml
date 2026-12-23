@@ -11,16 +11,22 @@ serde_json.workspace = true
 # OS の表示言語を読み、日本語か英語かを決める。
 sys-locale = "0.3"
 
-# フックを起動したプロセスの開始時刻と状態と、CPU とメモリの使用率を読むのに使う。
+# フックを起動したプロセスの開始時刻と状態と、CPU とメモリの使用率を読むのに使う。core-foundation はディスクの
+# 転送量を IOKit から読むのに使い、バージョンは Tauri が引き込むものに揃える。
 [target.'cfg(target_os = "macos")'.dependencies]
+core-foundation = "0.10.1"
 libc = "0.2"
 
-# セッションのウィンドウを見つけて前面に出すのと、CPU とメモリの使用率を読むのに使う。
+# セッションのウィンドウを見つけて前面に出すのと、CPU とメモリの使用率とディスクの転送量を読むのに使う。
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.61.2", features = [
     "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Storage_FileSystem",
     "Win32_System_Console",
     "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_IO",
+    "Win32_System_Ioctl",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
     "Win32_UI_Shell",

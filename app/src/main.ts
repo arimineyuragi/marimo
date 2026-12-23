@@ -719,7 +719,7 @@ async function openMenu(ctx: ContextTarget = {}): Promise<void> {
       action: togglePanel,
     }),
     await CheckMenuItem.new({
-      text: t("CPU とメモリの使用率を表示", "Show CPU and Memory Usage"),
+      text: t("CPU・メモリ・ディスクの負荷を表示", "Show CPU, Memory, and Disk Activity"),
       checked: panelDisplay.show_system_usage,
       action: toggleSystemUsage,
     }),

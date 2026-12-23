@@ -664,60 +664,61 @@ body {
   width: auto;
 }
 
-/* CPU とメモリの使用率。直近の約 1 分の推移と今の値を、左右に等しい幅で並べる。バーで表す利用制限やコンテキスト
-   使用率と見分けがつくよう、グラフは色を付けずに描く。 */
+/* CPU とメモリの使用率とディスクの速さ。段の高さを抑えたまま推移を広く見せるため、直近の約 1 分のグラフを欄の幅
+   いっぱいに敷き、その上に名前と今の値を重ねる。輪郭の線は文字と重なると読みにくいので、塗りだけで描く。 */
 #system {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: calc(10 * var(--u));
+  grid-template-columns: 1fr 1fr 1.15fr;
+  gap: calc(6 * var(--u));
   font-size: calc(10 * var(--u));
+  line-height: calc(14 * var(--u));
   white-space: nowrap;
   opacity: 0.85;
 }
 
 .system-cell {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: calc(5 * var(--u));
+  justify-content: space-between;
+  gap: calc(4 * var(--u));
   min-width: 0;
-}
-
-.system-label {
-  opacity: 0.7;
+  padding: 0 calc(4 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background: rgba(255, 255, 255, 0.05);
+  overflow: hidden;
 }
 
 .system-graph {
-  flex: 1;
-  min-width: 0;
-  height: calc(12 * var(--u));
-  overflow: visible;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
-.system-line {
-  fill: none;
-  stroke: #d4d4d8;
-  stroke-width: 1;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
+.system-label,
+.system-value {
+  position: relative;
+}
+
+.system-label {
+  opacity: 0.85;
+}
+
+.system-value {
+  font-variant-numeric: tabular-nums;
 }
 
 .system-area {
   fill: rgba(212, 212, 216, 0.28);
 }
 
-/* 桁数でグラフの幅が変わらないよう、100% の幅を取っておく。 */
-.system-value {
-  min-width: calc(26 * var(--u));
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+.system-area-write {
+  fill: rgba(125, 211, 252, 0.4);
 }
 
-.system-cell.high .system-value {
-  color: var(--waiting);
-}
-
-.system-cell.high .system-line {
-  stroke: var(--waiting);
+/* 数字は塗りの上に重なるので、色は塗りだけを変える。 */
+.system-cell.high .system-area {
+  fill: rgba(245, 158, 11, 0.45);
 }
 
 #limits {

@@ -2152,6 +2152,7 @@ dependencies = [
 name = "marimo-core"
 version = "0.1.27"
 dependencies = [
+ "core-foundation",
  "libc",
  "serde",
  "serde_json",
