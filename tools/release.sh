@@ -8,6 +8,7 @@ usage() {
 
 バージョンのファイルを <バージョン> に書き換えて main へコミットし、push します。main の CI がテストとビルドを終えたら、
 v<バージョン> のタグを push して、タグの CI がリリースを公開し終えるまで待ちます。
+公開済みのプレリリースと番号だけが違うときは、CI がテストを省き、正式版のファイルがあればビルドも省きます。
 0.1.3 のように - を含まないバージョンは正式なリリースに、0.1.3-beta.2 のように - を含むバージョンはプレリリースになります。
 
 プレリリースは feature/ で始まるブランチからも出せます。そのときはバージョンのコミットをそのブランチへ push し、
@@ -174,7 +175,7 @@ if [[ "$branch" == "main" ]]; then
     fi
     fail "main の CI の実行が見つかりません。${hint}https://github.com/$(gh repo view --json nameWithOwner --jq .nameWithOwner 2>/dev/null || echo '<リポジトリ>')/actions を確認してください。"
   fi
-  echo "main の CI（${main_run}）がテストとビルドを終えるのを待っています"
+  echo "main の CI（${main_run}）が終わるのを待っています"
   waited=0
   wait_ci "$main_run" 30 || waited=$?
   ((waited != 2)) || fail "$(unreachable main "$main_run") タグは付けていません。"
