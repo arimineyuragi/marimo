@@ -195,7 +195,7 @@ impl Default for UsageTools {
 }
 
 /// 立ち絵の有無、行の出し方、並べ方、地の不透明度、パネルの倍率、状態の色の濃さ、数値の出し方、コンテキスト使用率の
-/// 単位、隠すときに利用制限の欄を残すか、CPU とメモリの使用率を出すかはどれも独立に選べる。
+/// 単位、隠すときに利用制限の欄を残すか、CPU とメモリとディスクの負荷を出すかはどれも独立に選べる。
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct PanelDisplay {
     pub show_character: bool,

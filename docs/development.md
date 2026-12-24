@@ -287,7 +287,7 @@ If the entire file is invalid JSON, marimo falls back to defaults and refuses to
 | `context_unit` | `"percent"` or `"tokens"` | `"percent"` |
 | `hide_keeps_limits` | Keep usage limits row when panel hidden | `false` |
 | `show_projection` | Show projected usage at reset | `true` |
-| `show_system_usage` | Show CPU and memory usage | `false` |
+| `show_system_usage` | Show CPU, memory, and disk activity | `false` |
 | `bubble_waiting` / `bubble_done` / `bubble_error` | Per-state bubble toggles | `true` |
 | `bubble_seconds` | Auto-dismiss seconds (0–3600; 0 = until clicked) | `0` (clamped) |
 | `usage_refresh_minutes` | Refresh interval in minutes (0–1440; 0 = never) | `0` (clamped) |
@@ -317,7 +317,7 @@ marimo's top priority is **never interfering with any supported tool**:
 | Logs / rollouts / DBs | Only minimal slices needed for titles, token counts, usage limits, subagents, or approval detection—never credentials or auth tokens |
 | `~/.claude.json` | Checks mtime every 30s; when changed, reads only `cachedUsageUtilization` and `oauthAccount.accountUuid` for account matching (account ID is never stored; tokens never read) |
 | OS language & app icons | OS language when unset; app icons fetched once at startup via OS APIs (kept in memory only, never written to disk) |
-| CPU & memory | System-wide CPU time and memory amounts from the OS every 2s, only while the row is shown (no per-process data, never written to disk) |
+| CPU, memory & disk | System-wide CPU time, memory amounts, and disk transfer totals from the OS every 2s, only while the row is shown (no per-process data, never written to disk) |
 
 <details>
 <summary>Per-tool read details</summary>
@@ -354,7 +354,7 @@ Because GUI apps do not inherit terminal `PATH`, marimo also searches `~/.local/
 
 | Path | Role |
 | --- | --- |
-| `crates/marimo-core` | State model, aggregation, file I/O, per-tool parsers/log readers, process liveness, repo detection, Windows window focusing & icon extraction, CPU and memory usage, language resolution (all Windows API code lives here) |
+| `crates/marimo-core` | State model, aggregation, file I/O, per-tool parsers/log readers, process liveness, repo detection, Windows window focusing & icon extraction, CPU, memory, and disk activity, language resolution (all Windows API code lives here) |
 | `crates/marimo-hook` | CLI invoked by tools; embeds `src/opencode_plugin.js` at build time |
 | `app/src-tauri` | Tauri v2 Rust backend: file watching, usage limit polling, window management, tray icon, click-through, session jumping, macOS icon lookup |
 | `app/src` | UI in vanilla TypeScript (no framework) |

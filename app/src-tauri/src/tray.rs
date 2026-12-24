@@ -329,7 +329,10 @@ fn collapsed_label(lang: Lang) -> &'static str {
 }
 
 fn system_usage_label(lang: Lang) -> &'static str {
-    lang.pick("CPU とメモリの使用率を表示", "Show CPU and Memory Usage")
+    lang.pick(
+        "CPU・メモリ・ディスクの負荷を表示",
+        "Show CPU, Memory, and Disk Activity",
+    )
 }
 
 fn order_menu_label(lang: Lang) -> &'static str {

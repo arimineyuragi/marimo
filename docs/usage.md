@@ -9,7 +9,7 @@ For first-time setup, see [Installation](../README.md#installation) in the READM
 
 - **Basics**: [Starting and quitting](#starting-and-quitting) / [Launching at login](#launching-at-login) / [Menu bar and notification area icon](#menu-bar-and-notification-area-icon) / [Right-click menu](#right-click-menu)
 - **Settings & display**: [Settings](#settings) / [Switching the display](#switching-the-display)
-- **Reading & interacting**: [Reading the panel](#reading-the-panel) / [Jumping to a session](#jumping-to-a-session) / [Marking Done and Error as read](#marking-done-and-error-as-read) / [Speech bubbles](#speech-bubbles) / [Character expressions](#character-expressions) / [Interacting with the character](#interacting-with-the-character) / [Usage limits](#usage-limits) / [CPU and memory usage](#cpu-and-memory-usage)
+- **Reading & interacting**: [Reading the panel](#reading-the-panel) / [Jumping to a session](#jumping-to-a-session) / [Marking Done and Error as read](#marking-done-and-error-as-read) / [Speech bubbles](#speech-bubbles) / [Character expressions](#character-expressions) / [Interacting with the character](#interacting-with-the-character) / [Usage limits](#usage-limits) / [CPU, memory, and disk activity](#cpu-memory-and-disk-activity)
 - **Maintenance**: [Updating](#updating) / [Troubleshooting](#troubleshooting) / [Uninstalling](#uninstalling)
 
 ---
@@ -70,7 +70,7 @@ The icon is colored only when a session needs your attention. Waiting takes prio
 | Reset Position | Clears saved position and moves window back to lower-right of main monitor (shows it if hidden) |
 | Show Character | Toggles character and speech bubbles ([Switching the display](#switching-the-display)) |
 | Hide Panel | Toggles panel visibility ([Switching the display](#switching-the-display)) |
-| Show CPU and Memory Usage | Toggles the CPU and memory row ([CPU and memory usage](#cpu-and-memory-usage)) |
+| Show CPU, Memory, and Disk Activity | Toggles the CPU, memory, and disk row ([CPU, memory, and disk activity](#cpu-memory-and-disk-activity)) |
 | Sort Order | Picks **Start Time**, **Status**, or **Last Update** ([Sort order](#sort-order)) |
 | Mark All as Read | Marks all unread Done and Error sessions as read (disabled when none exist) |
 | Update Available: X | Shown only when a newer stable version exists; opens **Updates** in Settings |
@@ -86,7 +86,7 @@ Right-clicking the character or panel opens the same menu as the tray icon, minu
 The top items adapt to where you right-click:
 
 - **On a session row**: Replaces the session list with session actions:
-  - **Mark as Read** (unread Done/Error only)
+  - **Mark as Read** (unread Done/Error only) or **Mark as Unread** (read Done/Error only)
   - **Copy Working Directory** (when known)
   - **Remove from List**
 - **On the usage limits row**: Replaces the session list with **Refresh Usage Limits Now**.
@@ -104,7 +104,7 @@ All changes take effect and save immediately (see [Files and data](development.m
 | **Display** | Always show numbers | Displays percentages beside context and usage limit bars (default: off—tooltip on hover) |
 | **Display** | Context usage | **Percentage** (bar, or tokens if limit unknown) or **Token count** (default: Percentage) |
 | **Display** | Show projected usage limits | Displays projected usage at reset on bars and tooltips (default: on) |
-| **Display** | Show CPU and memory usage | Shows a CPU and memory row above the usage limits (default: off; [CPU and memory usage](#cpu-and-memory-usage)) |
+| **Display** | Show CPU, memory, and disk activity | Shows a CPU, memory, and disk row above the usage limits (default: off; [CPU, memory, and disk activity](#cpu-memory-and-disk-activity)) |
 | **Display** | Sort order | **Start time** / **Status** / **Last update** ([Sort order](#sort-order)) |
 | **Display** | Background opacity / Panel size / Status color strength | Sliders to tune appearance (details below) |
 | **Display** | Window position | **Reset to Default Position** returns window to lower-right of main monitor |
@@ -198,7 +198,7 @@ All sliders preview live while dragging and save on mouse release.
 By default, both the character and the panel are visible. **Show Character** is on and **Hide Panel** is off. You can change either setting independently. Changes made in either menu or in Settings are saved and kept in sync.
 
 - **Hide Panel** (also toggled by clicking the character):
-  - Hides the entire panel (including the usage limits and CPU and memory rows), leaving only the character. Expressions and speech bubbles continue normally.
+  - Hides the entire panel (including the usage limits row and the CPU, memory, and disk row), leaving only the character. Expressions and speech bubbles continue normally.
   - Enable **Keep usage limits when hiding the panel** in Settings to keep just the usage limits row visible.
   - If the character is also hidden, the usage limits row (or a faint "Panel hidden" line if no limits exist) stays visible so you still have something to drag.
 - **Show Character off**:
@@ -255,7 +255,7 @@ marimo uses the installed desktop app icons for Claude Code, Codex, and Antigrav
 - **Last-update timer**: statusLine updates do not reset this timestamp.
 - **Subagents & cloud threads**: A subagent whose `SubagentStop` never arrives remains counted for 30 minutes or until idle. Cloud-hosted Claude Code threads run no local hooks and do not appear.
 - **Scrolling**: No session count cap. The panel grows upward (stopping below the speech bubble area) in the lower half of the screen, or downward in the upper half, then scrolls smoothly with a thin scrollbar (preserving scroll position on redraw).
-- **Read today**: Appears faintly above usage limits (e.g., "Read today: 3") when Done/Error sessions were marked read today. Click to expand/collapse them (newest first, clickable to jump, no `✓` button; always starts collapsed). Hidden when count is 0.
+- **Read today**: Appears faintly above usage limits (e.g., "Read today: 3") when Done/Error sessions were marked read today. Click to expand/collapse them (newest first, clickable to jump, hover for a **↩** button that [marks them unread](#marking-done-and-error-as-read); always starts collapsed). Hidden when count is 0.
 - **Title caveat**: See [How titles and context usage are read](development.md#how-titles-and-context-usage-are-read). Code tab titles come from an undocumented format and may break across Claude Code updates.
 
 </details>
@@ -340,6 +340,12 @@ Done and Error sessions are marked as read and collapsed by any of the following
 - `Option`-click (Windows: `Alt`-click) the row or bubble (no jump)
 
 **Waiting** sessions stay visible until approved or their state changes (`Option`/`Alt`-click only dismisses the bubble).
+
+A read row can be marked unread again from the "Read today" list, or while it is still faintly in place, by any of the following (no jump). The row, character expression, and menu bar (or notification area) icon return to their unread state, but the bubble does not reappear.
+
+- Hover the row and click the **↩** button at the right edge
+- `Option`-click (Windows: `Alt`-click) the row
+- Right-click the row and choose **Mark as Unread**
 
 <details>
 <summary>Read-state details (hover delay, persistence, SessionEnd retention)</summary>
@@ -440,14 +446,17 @@ Shows stacked thin bars (5-hour above 7-day), changing color at ≥ 80%. Shown e
 
 ---
 
-## CPU and memory usage
+## CPU, memory, and disk activity
 
-Turn on **Show CPU and memory usage** in Settings, or the same item in either menu (default: off), to show the CPU and memory usage of the whole computer above the usage limits row. Each has a graph of roughly the last minute and the current value, updated every 2 seconds.
+Turn on **Show CPU, memory, and disk activity** in Settings, or the same item in either menu (default: off), to show the CPU usage, memory usage, and disk speed of the whole computer above the usage limits row. Each shows its current value over a graph of roughly the last minute, updated every 2 seconds.
 
 - **CPU**: 100% means all cores are fully busy. Changes color at 90% or above.
 - **Memory**: Hover to see the amount used and installed (e.g. `12.7 / 24 GB`).
   - **macOS**: Counts app, wired, and compressed memory as used, like **Memory Used** in Activity Monitor. Changes color when memory pressure reaches the warning level.
   - **Windows**: Counts installed minus available memory as used, like Task Manager. Changes color at 90% or above.
+- **Disk**: Shows reads and writes combined, per second, across all connected disks. The graph stacks writes (light blue) and reads (gray). Hover to see each.
+  - The top of the graph is the highest speed in the last minute, but never below 50 MB/s.
+  - On macOS, mounted disk images are not counted, since their reads and writes already count toward the disk that holds the image file.
 - Hiding the panel also hides this row. Nothing is measured while the panel or the window is hidden.
 - On Linux the values are unavailable and shown as `–`.
 

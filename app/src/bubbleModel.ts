@@ -24,8 +24,8 @@ const randomPick: Pick = (lines) => lines[Math.floor(Math.random() * lines.lengt
  */
 export class BubbleModel {
   private current: BubbleView | null = null;
-  // 時間が来て折りたたんだトリガー。見たとは限らないので既読にはせず、トリガーが続く間だけ出さずにおく。
-  private readonly expiredKeys = new Set<string>();
+  // 既読ではないが吹き出しを出さないトリガー。時間が来て折りたたんだものと、未読に戻したもので、トリガーが続く間だけ覚える。
+  private readonly silencedKeys = new Set<string>();
   // 最後にセリフを選ぼうとしたトリガー。その分類にセリフが無くても、同じトリガーの間は読み直しを求めない。
   private triedKey: string | null = null;
 
@@ -47,9 +47,9 @@ export class BubbleModel {
   }
 
   update(snapshot: Snapshot | null, dialogue: Dialogue): BubbleView | null {
-    if (this.expiredKeys.size > 0) {
+    if (this.silencedKeys.size > 0) {
       const live = new Set(snapshot?.sessions.map(triggerKey));
-      for (const key of this.expiredKeys) if (!live.has(key)) this.expiredKeys.delete(key);
+      for (const key of this.silencedKeys) if (!live.has(key)) this.silencedKeys.delete(key);
     }
     const { chosen: next, others } = this.pickCandidate(snapshot);
     if (!next) {
@@ -85,8 +85,13 @@ export class BubbleModel {
   /** 時間が来て吹き出しを折りたたむ。同じトリガーの間は出し直さず、別のトリガーに切り替わったら出す。 */
   expire(key: string): void {
     if (this.current?.key !== key) return;
-    this.expiredKeys.add(key);
+    this.silencedKeys.add(key);
     this.current = null;
+  }
+
+  /** 利用者が自分で未読に戻したトリガーは、もう知っているので吹き出しでは知らせない。 */
+  silence(key: string): void {
+    this.silencedKeys.add(key);
   }
 
   dismiss(): void {
@@ -106,7 +111,7 @@ export class BubbleModel {
       return { chosen: null, others: 0 };
     }
     const eligible = snapshot.sessions.filter(
-      (s) => s.status === snapshot.aggregate && !this.ack.has(s) && !this.expiredKeys.has(triggerKey(s)),
+      (s) => s.status === snapshot.aggregate && !this.ack.has(s) && !this.silencedKeys.has(triggerKey(s)),
     );
     const chosen = eligible.find((s) => triggerKey(s) === this.current?.key) ?? eligible[0] ?? null;
     return { chosen, others: chosen ? Math.max(0, eligible.length - 1) : 0 };

@@ -462,7 +462,7 @@ body {
   opacity: 0.5;
 }
 
-/* 既読にするボタンはマウスを載せている間だけ、行の右端に 2 段ぶんの高さの帯として重ねて出し、押しやすくする。
+/* 既読と未読を切り替えるボタンはマウスを載せている間だけ、行の右端に 2 段ぶんの高さの帯として重ねて出し、押しやすくする。
    グリッドの升に入れると、帯の幅の分だけパネルの幅が変わり、ほかの行まで横にずれるので、重ねて置いて幅の計算に加えない。
    帯の下に透けないよう、同じ列のコンテキスト使用率と時間は帯を出している間だけ隠す。
    前面に無いウィンドウには :hover が付かないので、マウスが載っていることは rowHover.ts が付ける hover のクラスで見る。 */
@@ -664,60 +664,90 @@ body {
   width: auto;
 }
 
-/* CPU とメモリの使用率。直近の約 1 分の推移と今の値を、左右に等しい幅で並べる。バーで表す利用制限やコンテキスト
-   使用率と見分けがつくよう、グラフは色を付けずに描く。 */
+/* CPU とメモリの使用率とディスクの速さ。段の高さを抑えたまま推移を広く見せるため、直近の約 1 分のグラフを欄の幅
+   いっぱいに敷き、その上に名前と今の値を重ねる。 */
 #system {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: calc(10 * var(--u));
+  grid-template-columns: 1fr 1fr 1.15fr;
+  gap: calc(6 * var(--u));
   font-size: calc(10 * var(--u));
+  line-height: calc(14 * var(--u));
   white-space: nowrap;
-  opacity: 0.85;
 }
 
 .system-cell {
+  position: relative;
   display: flex;
-  align-items: center;
-  gap: calc(5 * var(--u));
+  justify-content: space-between;
+  gap: calc(4 * var(--u));
   min-width: 0;
+  padding: 0 calc(4 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background: rgba(255, 255, 255, 0.05);
+  overflow: hidden;
 }
 
-.system-label {
-  opacity: 0.7;
-}
-
+/* 値が上端や下端にあるときも輪郭線の太さが半分に切れないよう、線の太さの半分だけ内側に置く。 */
 .system-graph {
-  flex: 1;
-  min-width: 0;
-  height: calc(12 * var(--u));
+  position: absolute;
+  top: calc(0.5 * var(--u));
+  left: 0;
+  width: 100%;
+  height: calc(100% - var(--u));
   overflow: visible;
+}
+
+/* 文字は輪郭線の上に重なるので、パネルの背景と同じ色で縁取って読めるようにする。 */
+.system-label,
+.system-value {
+  --edge: rgb(28, 28, 34);
+  position: relative;
+  text-shadow:
+    0 0 calc(1.5 * var(--u)) var(--edge),
+    0 0 calc(1.5 * var(--u)) var(--edge),
+    0 0 calc(2.5 * var(--u)) var(--edge),
+    0 0 calc(2.5 * var(--u)) var(--edge);
+}
+
+.system-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.system-cpu {
+  --graph: #4ade80;
+}
+
+.system-memory {
+  --graph: #c084fc;
+}
+
+.system-disk {
+  --graph: #38bdf8;
+}
+
+.system-cell.high {
+  --graph: #f59e0b;
+}
+
+.system-area {
+  fill: var(--graph);
+  fill-opacity: 0.4;
+}
+
+.system-disk .system-area {
+  fill-opacity: 0.5;
+}
+
+.system-area-read {
+  fill: rgba(161, 161, 170, 0.44);
 }
 
 .system-line {
   fill: none;
-  stroke: #d4d4d8;
-  stroke-width: 1;
+  stroke: var(--graph);
+  stroke-width: var(--u);
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
-}
-
-.system-area {
-  fill: rgba(212, 212, 216, 0.28);
-}
-
-/* 桁数でグラフの幅が変わらないよう、100% の幅を取っておく。 */
-.system-value {
-  min-width: calc(26 * var(--u));
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.system-cell.high .system-value {
-  color: var(--waiting);
-}
-
-.system-cell.high .system-line {
-  stroke: var(--waiting);
 }
 
 #limits {
