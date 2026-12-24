@@ -33,9 +33,10 @@ jobs:
   test:
     name: test (${{ matrix.os }})
     # タグの付いたコミットは main の実行で検査とビルドを終えているので、そのビルドをコピーするときは検査し直さない。
+    # バージョンの番号だけが違うプレリリースが検査を通っているときも、検査し直さない。
     # pull request では target が走らないので、target を待ったうえで、走らなかったときも検査する。
     needs: target
-    if: ${{ !cancelled() && needs.target.outputs.reuse == '' }}
+    if: ${{ !cancelled() && needs.target.outputs.reuse == '' && needs.target.outputs.tested == '' }}
     # marimo が対応しているのは macOS と Windows だけなので、Linux では走らせない。
     strategy:
       fail-fast: false
@@ -111,6 +112,9 @@ jobs:
   # v で始まるタグでの実行では、タグの付いたコミットの build- のプレリリースがあれば、そのファイルをコピーして
   # タグと同じ名前のリリースとして公開する。無いとき（main の実行がまだ終わっていない、古いビルドが削除された）
   # だけ、検査とビルドをやり直す。
+  # プレリリースをビルドするときは、同じ中身を正式なバージョンの番号でもビルドし、formal- で始まる名前で同じリリースに
+  # 置く。番号はアプリに埋め込まれるので、プレリリースのファイルをそのまま正式なリリースにはできない。番号のほかに
+  # 中身を変えずに正式なリリースを出すときは、このファイルをコピーし、macOS と Windows のランナーを使わない。
   target:
     name: find the build to publish
     if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
@@ -118,7 +122,11 @@ jobs:
     outputs:
       sha: ${{ steps.find.outputs.sha || steps.release.outputs.sha }}
       needed: ${{ steps.find.outputs.needed || steps.release.outputs.needed }}
-      reuse: ${{ steps.reuse.outputs.tag }}
+      reuse: ${{ steps.reuse.outputs.tag || steps.same.outputs.formal }}
+      # コピーするファイルの名前の先頭に付いている文字。
+      prefix: ${{ steps.same.outputs.formal && 'formal-' || '' }}
+      # 番号のほかは同じ中身で、検査を通っているプレリリースのタグ。
+      tested: ${{ steps.same.outputs.tested }}
       formal: ${{ github.ref_type == 'tag' }}
     env:
       GH_TOKEN: ${{ github.token }}
@@ -214,14 +222,53 @@ jobs:
             echo "$build のファイルをコピーして公開します"
             echo "tag=$build" >> "$GITHUB_OUTPUT"
           else
-            echo "$build のファイルがそろっていないので、検査とビルドをやり直します"
+            echo "$build のファイルがそろっていません"
           fi
+
+      # プレリリースは検査とビルドがすべて成功したときだけ公開されるので、ファイルのそろったプレリリースと中身が同じなら
+      # 検査を省ける。更新用のスクリプトは利用者に配るので中身に含め、手元で動かすだけの release.sh は含めない。
+      - name: Find a prerelease that differs only in its version
+        id: same
+        if: steps.reuse.outputs.tag == '' && (steps.find.outputs.needed == 'true' || steps.release.outputs.needed == 'true')
+        env:
+          SHA: ${{ steps.find.outputs.sha || steps.release.outputs.sha }}
+        run: |
+          version_files=(Cargo.toml Cargo.lock app/package.json app/package-lock.json app/src-tauri/tauri.conf.json)
+          content=(. ':(exclude)*.md' ':(exclude)docs' ':(exclude)LICENSE-*' ':(exclude)tools/release.sh' ':(exclude)art' ':(exclude).gitignore' ':(exclude).github')
+          want="$(git show "$SHA:app/package.json" | jq -r .version)"
+          same_content() {
+            local pre="${1#v}" f
+            git diff --quiet "$1" "$SHA" -- "${content[@]}" "${version_files[@]/#/:(exclude)}" || return 1
+            for f in "${version_files[@]}"; do
+              [[ "$(git show "$1:$f" | sed "s/${pre//./\\.}/$want/g")" == "$(git show "$SHA:$f")" ]] || return 1
+            done
+          }
+          tags="$(gh release list --limit 200 --json tagName,isPrerelease --jq '.[] | select(.isPrerelease and (.tagName | startswith("v"))) | .tagName')"
+          for tag in $tags; do
+            git rev-parse -q --verify "refs/tags/$tag" >/dev/null || continue
+            same_content "$tag" || continue
+            assets=" $(gh release view "$tag" --json assets --jq '[.assets[].name] | join(" ")') "
+            has() { local f; for f in marimo-macos-arm64.tar.gz marimo-windows-x64.zip SHA256SUMS; do [[ "$assets" == *" $1$f "* ]] || return 1; done; }
+            has '' || continue
+            echo "tested=$tag" >> "$GITHUB_OUTPUT"
+            pre="${tag#v}"
+            if [[ "${pre%%-*}" == "$want" ]] && has formal-; then
+              echo "$tag と番号だけが違うので、$tag に置いた正式版のファイルをコピーして公開します"
+              echo "formal=$tag" >> "$GITHUB_OUTPUT"
+            else
+              echo "$tag と番号だけが違うので、検査を省いてビルドだけを行います"
+            fi
+            exit 0
+          done
+          echo "中身が同じプレリリースは無いので、検査とビルドを行います"
 
   # 利用者の Mac は arm64 なので、arm64 のランナーである macos-latest でビルドする。
   build-macos:
     name: build (macOS arm64)
     needs: [test, target]
-    if: needs.target.outputs.needed == 'true' && needs.target.outputs.reuse == ''
+    if: >-
+      ${{ !cancelled() && needs.target.outputs.needed == 'true' && needs.target.outputs.reuse == '' &&
+      (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.target.outputs.tested != '')) }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
@@ -264,10 +311,46 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+      - name: Switch to the stable version
+        if: github.ref_type == 'tag' && contains(github.ref_name, '-')
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          pre="${TAG#v}"
+          node -e '
+            const fs = require("fs");
+            const [pre, formal] = process.argv.slice(1);
+            for (const f of ["Cargo.toml", "Cargo.lock", "app/package.json", "app/package-lock.json", "app/src-tauri/tauri.conf.json"])
+              fs.writeFileSync(f, fs.readFileSync(f, "utf8").replaceAll(pre, formal));
+          ' "$pre" "${pre%%-*}"
+          git diff --stat
+
+      - name: Build and package the stable version
+        if: github.ref_type == 'tag' && contains(github.ref_name, '-')
+        run: |
+          cargo build --release -p marimo-hook
+          (cd app && npm run tauri -- build --bundles app)
+          rm -rf stage
+          mkdir -p formal stage
+          ditto target/release/bundle/macos/marimo.app stage/marimo.app
+          cp target/release/marimo-hook stage/marimo-hook
+          COPYFILE_DISABLE=1 tar -czf formal/marimo-macos-arm64.tar.gz -C stage marimo.app marimo-hook
+
+      - uses: actions/upload-artifact@v7
+        if: github.ref_type == 'tag' && contains(github.ref_name, '-')
+        with:
+          name: formal-macos-arm64
+          path: formal/marimo-macos-arm64.tar.gz
+          if-no-files-found: error
+          retention-days: 3
+
   build-windows:
     name: build (Windows x64)
     needs: [test, target]
-    if: needs.target.outputs.needed == 'true' && needs.target.outputs.reuse == ''
+    if: >-
+      ${{ !cancelled() && needs.target.outputs.needed == 'true' && needs.target.outputs.reuse == '' &&
+      (needs.test.result == 'success' || (needs.test.result == 'skipped' && needs.target.outputs.tested != '')) }}
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -309,6 +392,45 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
+      - name: Switch to the stable version
+        if: github.ref_type == 'tag' && contains(github.ref_name, '-')
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          pre="${TAG#v}"
+          node -e '
+            const fs = require("fs");
+            const [pre, formal] = process.argv.slice(1);
+            for (const f of ["Cargo.toml", "Cargo.lock", "app/package.json", "app/package-lock.json", "app/src-tauri/tauri.conf.json"])
+              fs.writeFileSync(f, fs.readFileSync(f, "utf8").replaceAll(pre, formal));
+          ' "$pre" "${pre%%-*}"
+          git diff --stat
+
+      # PowerShell は外部コマンドが失敗しても次の行へ進むので、一つずつ終了コードを確かめる。
+      - name: Build and package the stable version
+        if: github.ref_type == 'tag' && contains(github.ref_name, '-')
+        run: |
+          Remove-Item target\release\bundle\nsis\*.exe
+          cargo build --release -p marimo-hook
+          if ($LASTEXITCODE -ne 0) { throw "marimo-hook をビルドできませんでした" }
+          Push-Location app
+          npm.cmd run tauri -- build --bundles nsis
+          if ($LASTEXITCODE -ne 0) { throw "インストーラをビルドできませんでした" }
+          Pop-Location
+          $installer = @(Get-ChildItem -Path target\release\bundle\nsis -Filter 'marimo_*_x64-setup.exe')
+          if ($installer.Count -ne 1) { throw "インストーラがちょうど一つではありません: $($installer.Count) 個" }
+          New-Item -ItemType Directory -Force -Path formal | Out-Null
+          Compress-Archive -Path $installer[0].FullName, target\release\marimo-hook.exe -DestinationPath formal\marimo-windows-x64.zip
+
+      - uses: actions/upload-artifact@v7
+        if: github.ref_type == 'tag' && contains(github.ref_name, '-')
+        with:
+          name: formal-windows-x64
+          path: formal/marimo-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 3
+
   # 両方のビルドが成功したときだけリリースを作るよう、公開は別のジョブにまとめる。
   # リリースを書き換えられる権限は、このジョブにだけ渡す。
   publish:
@@ -340,12 +462,23 @@ jobs:
           path: dist
           merge-multiple: true
 
-      - name: Copy the main build
+      - uses: actions/download-artifact@v8
+        if: needs.target.outputs.reuse == '' && github.ref_type == 'tag' && contains(github.ref_name, '-')
+        with:
+          pattern: formal-*
+          path: dist/formal
+          merge-multiple: true
+
+      - name: Copy the finished build
         if: needs.target.outputs.reuse != ''
         env:
           BUILD: ${{ needs.target.outputs.reuse }}
+          PREFIX: ${{ needs.target.outputs.prefix }}
         run: |
-          gh release download "$BUILD" --dir dist --pattern marimo-macos-arm64.tar.gz --pattern marimo-windows-x64.zip --pattern SHA256SUMS
+          mkdir -p dist
+          for f in marimo-macos-arm64.tar.gz marimo-windows-x64.zip SHA256SUMS; do
+            gh release download "$BUILD" --pattern "$PREFIX$f" --output "dist/$f"
+          done
           cd dist
           sha256sum -c SHA256SUMS
 
@@ -355,6 +488,10 @@ jobs:
         run: |
           sha256sum marimo-macos-arm64.tar.gz marimo-windows-x64.zip > SHA256SUMS
           cat SHA256SUMS
+          if [[ -d formal ]]; then
+            (cd formal && sha256sum marimo-macos-arm64.tar.gz marimo-windows-x64.zip > SHA256SUMS)
+            for f in formal/*; do mv "$f" "formal-${f#formal/}"; done
+          fi
 
       # 更新用のスクリプトは build-<コミットの先頭 12 文字> のタグからビルドを探す。
       # 失敗した実行をやり直したときにも通るよう、リリースがあれば内容だけを差し替える。
@@ -388,6 +525,8 @@ jobs:
           files=(marimo-macos-arm64.tar.gz marimo-windows-x64.zip SHA256SUMS)
           if [[ "$TAG" == *-* ]]; then
             kind=(--prerelease --latest=false)
+            shopt -s nullglob
+            files+=(formal-*)
           else
             kind=(--latest)
           fi
