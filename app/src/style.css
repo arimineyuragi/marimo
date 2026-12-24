@@ -562,23 +562,27 @@ body {
 .ctx-bar {
   width: calc(36 * var(--u));
   height: calc(4 * var(--u));
-  border-radius: calc(2 * var(--u));
-  background: rgba(255, 255, 255, 0.18);
+  border-radius: calc(1.5 * var(--u));
+  background: rgba(255, 255, 255, 0.1);
   overflow: hidden;
 }
 
+/* 負荷のグラフと同じく、塗りを半透明にして先端に明るい線を引く。線は枠線でなく内側の影で描き、0% のときは出さない。 */
 .ctx-bar i {
+  --bar: #8b9cff;
   display: block;
   height: 100%;
-  background: #a5b4fc;
+  background: color-mix(in srgb, var(--bar) 62%, transparent);
+  box-shadow: inset calc(-1.5 * var(--u)) 0 color-mix(in srgb, var(--bar) 75%, #fff);
 }
 
 .ctx-bar i.high {
-  background: var(--waiting);
+  --bar: var(--waiting);
 }
 
 .limit-stack .ctx-bar {
   position: relative;
+  width: auto;
 }
 
 /* 線の右端を見込みの位置に合わせ、100% のときもバーの中に収める。 */
@@ -586,9 +590,9 @@ body {
   position: absolute;
   top: 0;
   bottom: 0;
-  width: calc(1.5 * var(--u));
+  width: var(--u);
   transform: translateX(-100%);
-  background: rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.7);
 }
 
 .limit-proj.over {
@@ -750,45 +754,66 @@ body {
   vector-effect: non-scaling-stroke;
 }
 
+/* 設定のボタンは 3 列目の欄の右に重ねて置く。横に並べて列の幅を削ると、上の負荷の欄と列がずれる。 */
 #limits {
-  display: flex;
-  align-items: center;
-  gap: calc(8 * var(--u));
+  display: grid;
   font-size: calc(10 * var(--u));
   white-space: nowrap;
-  opacity: 0.85;
 }
 
-/* ツールごとの値を、それぞれのアイコンを先頭に付けて左から詰めて並べる。両端へ散らすとツールを減らしたときに
-   間が大きく空き、欄の幅いっぱいに伸ばすとバーが間延びするので、余りは右端にまとめる。バーの長さは、行の
-   コンテキスト使用率のバーと揃える。Codex のウィンドウが増えて収まらないときは、グループの切れ目で折り返す。 */
+#limits > * {
+  grid-area: 1 / 1;
+}
+
+/* ツールごとの欄を左から詰めて並べ、列の幅と間隔と下地を、上の負荷の欄（#system）と揃える。ツールを減らしても欄は
+   引き伸ばさない。 */
 .limit-values {
-  display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  gap: calc(2 * var(--u)) calc(14 * var(--u));
-  min-width: 0;
-}
-
-/* 二本のバーの間隔（太さ 4u と隙間 3u）を、横の数値の行の高さ 7u と揃え、各段の数値をバーの高さに合わせる。 */
-.limit-stack {
-  display: flex;
-  flex-direction: column;
-  gap: calc(3 * var(--u));
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.15fr;
+  gap: calc(6 * var(--u));
 }
 
 .limit-group {
   display: flex;
   align-items: center;
-  gap: calc(4 * var(--u));
+  gap: calc(5 * var(--u));
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: calc(16 * var(--u));
+  padding: var(--u) calc(5 * var(--u));
+  border-radius: calc(3 * var(--u));
+  background: rgba(255, 255, 255, 0.05);
 }
 
-/* 数値の各段を、横のバーと同じ 7u の間隔の升に置く。字形が行の箱のどこに描かれるかはエンジン（WebKit と
+/* 設定のボタン（幅 16u）と、その手前の隙間 4u を空ける。 */
+.limit-group:nth-child(3) {
+  margin-right: calc(20 * var(--u));
+}
+
+.limit-group > .provider {
+  width: calc(12 * var(--u));
+  height: calc(12 * var(--u));
+  margin-left: calc(-3 * var(--u));
+}
+
+/* 二本のバーの間隔（太さ 4u と隙間 3u）を、横の数値の行の高さ 7u と揃え、各段の数値をバーの高さに合わせる。 */
+.limit-stack {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: calc(3 * var(--u));
+  min-width: 0;
+}
+
+/* 桁数でバーの長さが変わらないよう、100% の幅を確保して右に寄せる。
+   数値の各段を、横のバーと同じ 7u の間隔の升に置く。字形が行の箱のどこに描かれるかはエンジン（WebKit と
    WebView2）で違うので、text-box で箱を大文字の高さからベースラインまでに切り詰め、升の中央へ置く。 */
 .limit-nums {
   display: grid;
   grid-auto-rows: calc(7 * var(--u));
   align-items: center;
+  justify-items: end;
+  min-width: 4.7ch;
   font-size: calc(8 * var(--u));
   line-height: 1;
   font-variant-numeric: tabular-nums;
@@ -798,19 +823,18 @@ body {
   text-box: trim-both cap alphabetic;
 }
 
-/* 利用制限の値は左に詰めて右端が空くので、そこに設定のウィンドウを開くボタンを置く。ボタンの箱は欄の高さに合わせ、
+/* 右端に、設定のウィンドウを開くボタンを置く。ボタンの箱は欄の高さに合わせ、
    歯車とホバーの背景はそれより大きく描いて上下にはみ出させる。箱を大きくすると欄が二本のバーより高くなる。
    はみ出す量は、欄の上の余白とパネルの下の余白（どちらも 4u）に収める。 */
 .limit-settings {
   position: relative;
-  flex: none;
-  align-self: stretch;
+  justify-self: end;
   width: calc(16 * var(--u));
   padding: 0;
   border: none;
   background: transparent;
   color: var(--panel-fg);
-  opacity: 0.7;
+  opacity: 0.6;
   cursor: pointer;
 }
 
@@ -842,10 +866,10 @@ body {
   background: rgba(255, 255, 255, 0.12);
 }
 
-/* 欄の不透明度 0.85 に重ねて 0.4 の濃さにする。全部の値が古いときも値の列だけを薄くし、設定のボタンは薄くしない。 */
+/* 全部の値が古いときも値の列だけを薄くし、設定のボタンは薄くしない。 */
 .limit-group.stale,
 #limits.stale .limit-values {
-  opacity: 0.47;
+  opacity: 0.4;
 }
 
 #system,
