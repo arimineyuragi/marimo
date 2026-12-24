@@ -32,6 +32,7 @@ interface Cell {
   root: HTMLElement;
   label: HTMLElement;
   areas: SVGPathElement[];
+  line: SVGPathElement;
   value: HTMLElement;
 }
 
@@ -39,9 +40,9 @@ interface Cell {
  * CPU とメモリの使用率とディスクの速さの欄。値は 2 秒ごとに届くので、パネルの行とは別に、作った要素の値だけを書き換える。
  */
 export class SystemUsageRow {
-  private readonly cpu = cell("system-area");
-  private readonly memory = cell("system-area");
-  private readonly disk = cell("system-area-write", "system-area");
+  private readonly cpu = cell("system-cpu", "system-area");
+  private readonly memory = cell("system-memory", "system-area");
+  private readonly disk = cell("system-disk", "system-area", "system-area-read");
   private history: { cpu: number; memory: number; disk: DiskRate }[] = [];
   private latest: SystemUsage | null = null;
   private latestAt = 0;
@@ -132,26 +133,34 @@ function drawCell(target: Cell, layers: number[][], value: string | null, high: 
     area.setAttribute("d", areaPath(top, base));
     base = top;
   });
+  target.line.setAttribute("d", base ? linePath(base) : "");
 }
 
-/** top と base の間を塗る。base が無ければ下端まで塗る。新しい値を右端に置き、溜まるまでは左を空ける。 */
+/** 新しい値を右端に置き、溜まるまでは左を空ける。 */
+function points(values: number[]): string[] {
+  const start = HISTORY - values.length;
+  return values.map((v, i) => `${start + i} ${(100 - Math.max(0, Math.min(100, v))).toFixed(1)}`);
+}
+
+function linePath(values: number[]): string {
+  return values.length === 0 ? "" : `M${points(values).join("L")}`;
+}
+
+/** top と base の間を塗る。base が無ければ下端まで塗る。 */
 function areaPath(top: number[], base: number[] | null): string {
   if (top.length === 0) return "";
-  const start = HISTORY - top.length;
-  const points = (values: number[]) =>
-    values.map((v, i) => `${start + i} ${(100 - Math.max(0, Math.min(100, v))).toFixed(1)}`);
-  const bottom = base ? points(base).reverse() : [`${HISTORY - 1} 100`, `${start} 100`];
+  const bottom = base ? points(base).reverse() : [`${HISTORY - 1} 100`, `${HISTORY - top.length} 100`];
   return `M${[...points(top), ...bottom].join("L")}Z`;
 }
 
-/** areas は下から順に塗る面のクラス名。 */
-function cell(...areas: string[]): Cell {
+/** areas は下から順に塗る面のクラス名。輪郭線はいちばん上の面の上端に引く。 */
+function cell(kind: string, ...areas: string[]): Cell {
   const span = (className: string) => {
     const node = document.createElement("span");
     node.className = className;
     return node;
   };
-  const root = span("system-cell");
+  const root = span(`system-cell ${kind}`);
   const label = span("system-label");
   const value = span("system-value");
   const graph = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -159,12 +168,14 @@ function cell(...areas: string[]): Cell {
   graph.setAttribute("viewBox", `0 0 ${HISTORY - 1} 100`);
   graph.setAttribute("preserveAspectRatio", "none");
   graph.setAttribute("aria-hidden", "true");
-  const paths = areas.map((className) => {
+  const path = (className: string) => {
     const node = document.createElementNS("http://www.w3.org/2000/svg", "path");
     node.setAttribute("class", className);
     return node;
-  });
-  graph.append(...paths);
+  };
+  const paths = areas.map(path);
+  const line = path("system-line");
+  graph.append(...paths, line);
   root.append(graph, label, value);
-  return { root, label, areas: paths, value };
+  return { root, label, areas: paths, line, value };
 }

@@ -665,7 +665,7 @@ body {
 }
 
 /* CPU とメモリの使用率とディスクの速さ。段の高さを抑えたまま推移を広く見せるため、直近の約 1 分のグラフを欄の幅
-   いっぱいに敷き、その上に名前と今の値を重ねる。輪郭の線は文字と重なると読みにくいので、塗りだけで描く。 */
+   いっぱいに敷き、その上に名前と今の値を重ねる。 */
 #system {
   display: grid;
   grid-template-columns: 1fr 1fr 1.15fr;
@@ -673,7 +673,6 @@ body {
   font-size: calc(10 * var(--u));
   line-height: calc(14 * var(--u));
   white-space: nowrap;
-  opacity: 0.85;
 }
 
 .system-cell {
@@ -688,37 +687,67 @@ body {
   overflow: hidden;
 }
 
+/* 値が上端や下端にあるときも輪郭線の太さが半分に切れないよう、線の太さの半分だけ内側に置く。 */
 .system-graph {
   position: absolute;
-  inset: 0;
+  top: calc(0.5 * var(--u));
+  left: 0;
   width: 100%;
-  height: 100%;
+  height: calc(100% - var(--u));
+  overflow: visible;
 }
 
+/* 文字は輪郭線の上に重なるので、パネルの背景と同じ色で縁取って読めるようにする。 */
 .system-label,
 .system-value {
+  --edge: rgb(28, 28, 34);
   position: relative;
-}
-
-.system-label {
-  opacity: 0.85;
+  text-shadow:
+    0 0 calc(1.5 * var(--u)) var(--edge),
+    0 0 calc(1.5 * var(--u)) var(--edge),
+    0 0 calc(2.5 * var(--u)) var(--edge),
+    0 0 calc(2.5 * var(--u)) var(--edge);
 }
 
 .system-value {
   font-variant-numeric: tabular-nums;
 }
 
+.system-cpu {
+  --graph: #4ade80;
+}
+
+.system-memory {
+  --graph: #c084fc;
+}
+
+.system-disk {
+  --graph: #38bdf8;
+}
+
+.system-cell.high {
+  --graph: #f59e0b;
+}
+
 .system-area {
-  fill: rgba(212, 212, 216, 0.28);
+  fill: var(--graph);
+  fill-opacity: 0.4;
 }
 
-.system-area-write {
-  fill: rgba(125, 211, 252, 0.4);
+.system-disk .system-area {
+  fill-opacity: 0.5;
 }
 
-/* 数字は塗りの上に重なるので、色は塗りだけを変える。 */
-.system-cell.high .system-area {
-  fill: rgba(245, 158, 11, 0.45);
+.system-area-read {
+  fill: rgba(161, 161, 170, 0.44);
+}
+
+.system-line {
+  fill: none;
+  stroke: var(--graph);
+  stroke-width: var(--u);
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
 }
 
 #limits {
