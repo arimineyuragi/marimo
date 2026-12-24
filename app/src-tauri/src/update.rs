@@ -23,7 +23,7 @@ use tauri::{AppHandle, Emitter};
 // GitHub Actions がビルドのときに入れるので、フォークの CI でビルドしたものはフォークのリリースを探す。
 pub(crate) const REPO: &str = match option_env!("GITHUB_REPOSITORY") {
     Some(repo) => repo,
-    None => "unknowns53/marimo",
+    None => "arimineyuragi/marimo",
 };
 const PROGRESS_EVENT: &str = "update-progress";
 /// 確認するたびに、UpdateStatus の全体を送る。

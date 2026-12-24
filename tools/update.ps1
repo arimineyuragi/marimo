@@ -121,7 +121,7 @@ function Get-RepoSlug {
     if ($url -and ("$url".Trim() -match '^(?:https://(?:[^@/]+@)?github\.com/|ssh://git@github\.com/|git@github\.com:)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$')) {
         return $Matches[1]
     }
-    'unknowns53/marimo'
+    'arimineyuragi/marimo'
 }
 
 function Save-Url([string]$Url, [string]$Path) {

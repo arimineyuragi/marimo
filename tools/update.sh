@@ -165,7 +165,7 @@ repo_slug() {
   if [[ "$url" =~ $re ]]; then
     echo "${BASH_REMATCH[3]}"
   else
-    echo "unknowns53/marimo"
+    echo "arimineyuragi/marimo"
   fi
 }
 
