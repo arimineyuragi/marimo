@@ -20,7 +20,7 @@ pub struct DiskBytes {
 
 #[cfg(any(target_os = "macos", windows))]
 fn percent(busy: u64, total: u64) -> Option<f64> {
-    (total > 0).then(|| busy as f64 / total as f64 * 100.0)
+    (total > 0).then_some(busy as f64 / total as f64 * 100.0)
 }
 
 #[cfg(target_os = "macos")]
