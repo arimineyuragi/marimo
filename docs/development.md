@@ -317,7 +317,7 @@ marimo's top priority is **never interfering with any supported tool**:
 | Logs / rollouts / DBs | Only minimal slices needed for titles, token counts, usage limits, subagents, or approval detection—never credentials or auth tokens |
 | `~/.claude.json` | Checks mtime every 30s; when changed, reads only `cachedUsageUtilization` and `oauthAccount.accountUuid` for account matching (account ID is never stored; tokens never read) |
 | OS language & app icons | OS language when unset; app icons fetched once at startup via OS APIs (kept in memory only, never written to disk) |
-| CPU, memory & disk | System-wide CPU time, memory amounts, and disk transfer totals from the OS every 2s, only while the row is shown (no per-process data, never written to disk) |
+| CPU, memory & disk | System-wide CPU time, memory amounts, and disk transfer totals from the OS every 2s, only while enabled and the window is visible (no per-process data, never written to disk) |
 
 <details>
 <summary>Per-tool read details</summary>

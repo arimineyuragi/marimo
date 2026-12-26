@@ -457,7 +457,7 @@ Turn on **Show CPU, memory, and disk activity** in Settings, or the same item in
 - **Disk**: Shows reads and writes combined, per second, across all connected disks. The graph stacks writes (light blue) and reads (gray). Hover to see each.
   - The top of the graph is the highest speed in the last minute, but never below 50 MB/s.
   - On macOS, mounted disk images are not counted, since their reads and writes already count toward the disk that holds the image file.
-- Hiding the panel also hides this row. Nothing is measured while the panel or the window is hidden.
+- Hiding the panel also hides this row. Measurement continues while the panel is hidden so the recent graph stays intact when shown again; nothing is measured while the window is hidden.
 - On Linux the values are unavailable and shown as `–`.
 
 ---

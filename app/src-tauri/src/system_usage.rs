@@ -8,7 +8,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter};
 
 use crate::hit::HitState;
-use crate::scale::{PanelDisplay, PanelStyle};
+use crate::scale::PanelDisplay;
 
 const SYSTEM_USAGE_EVENT: &str = "system-usage";
 
@@ -44,19 +44,21 @@ fn disk_rate(a: DiskBytes, b: DiskBytes, elapsed: Duration) -> DiskRate {
     }
 }
 
-/// 欄を出しているか。出していない間は測らない。
+/// 設定で負荷の表示がオンか。オフの間は測らない。
 #[derive(Debug, Default)]
 pub struct SystemUsageState {
-    shown: AtomicBool,
+    enabled: AtomicBool,
 }
 
 impl SystemUsageState {
-    /// パネルを隠している間は、設定がオンでも欄を出さない。
+    /// パネルを隠している間も設定がオンなら測り続け、戻したときにグラフが途切れないようにする。
     pub fn set(&self, display: PanelDisplay) {
-        self.shown.store(
-            display.show_system_usage && display.panel_style == PanelStyle::Detail,
-            Ordering::Relaxed,
-        );
+        self.enabled
+            .store(display.show_system_usage, Ordering::Relaxed);
+    }
+
+    fn is_enabled(&self) -> bool {
+        self.enabled.load(Ordering::Relaxed)
     }
 }
 
@@ -64,7 +66,7 @@ pub fn spawn(app: AppHandle, state: Arc<SystemUsageState>, hits: Arc<HitState>) 
     thread::spawn(move || {
         let mut previous: Option<(system::CpuTimes, Option<DiskBytes>, Instant)> = None;
         loop {
-            if !state.shown.load(Ordering::Relaxed) || hits.is_hidden() {
+            if !state.is_enabled() || hits.is_hidden() {
                 previous = None;
                 thread::sleep(IDLE_INTERVAL);
                 continue;
@@ -96,4 +98,42 @@ pub fn spawn(app: AppHandle, state: Arc<SystemUsageState>, hits: Arc<HitState>) 
             thread::sleep(interval);
         }
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scale::PanelStyle;
+
+    #[test]
+    fn keeps_measuring_while_panel_is_collapsed() {
+        let state = SystemUsageState::default();
+        state.set(PanelDisplay {
+            show_system_usage: true,
+            panel_style: PanelStyle::Detail,
+            ..PanelDisplay::default()
+        });
+        assert!(state.is_enabled());
+
+        state.set(PanelDisplay {
+            show_system_usage: true,
+            panel_style: PanelStyle::Collapsed,
+            ..PanelDisplay::default()
+        });
+        assert!(state.is_enabled());
+
+        state.set(PanelDisplay {
+            show_system_usage: false,
+            panel_style: PanelStyle::Detail,
+            ..PanelDisplay::default()
+        });
+        assert!(!state.is_enabled());
+
+        state.set(PanelDisplay {
+            show_system_usage: false,
+            panel_style: PanelStyle::Collapsed,
+            ..PanelDisplay::default()
+        });
+        assert!(!state.is_enabled());
+    }
 }

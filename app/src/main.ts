@@ -922,7 +922,7 @@ async function start(): Promise<void> {
   });
   await listen<SystemUsage>(SYSTEM_USAGE_EVENT, (e) => {
     systemUsage.push(e.payload, Date.now());
-    tooltip.apply();
+    if (panelDisplay.show_system_usage && panelDisplay.panel_style !== "collapsed") tooltip.apply();
   });
   // 最初のスナップショットより先に戻さないと、既読の完了やエラーの吹き出しが一度出てしまう。
   acknowledged.restore(

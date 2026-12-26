@@ -42,14 +42,14 @@ function snapshot() {
   };
 }
 
-async function open(page: Page, shown = snapshot()): Promise<void> {
+async function open(page: Page, shown = snapshot(), panelDisplay: unknown = null): Promise<void> {
   await page.setViewportSize({ width: WIDTH, height: HEIGHT });
   await mockTauri(page, {
     get_layout: { left: false, top: false },
     get_snapshot: shown,
     get_scale: 1,
     get_character: "clawd",
-    get_panel_display: null,
+    get_panel_display: panelDisplay,
     get_bubble_settings: { bubble_waiting: true, bubble_done: true, bubble_error: true, bubble_seconds: 0 },
     get_acknowledged: [],
     get_dialogue: {},
@@ -142,4 +142,44 @@ test("rows that do not fit scroll inside the panel instead of covering the usage
   await page.locator("#rows").evaluate((e) => (e.scrollTop = e.scrollHeight));
   const last = await box(page, "#rows .row:last-child");
   expect(last.bottom).toBeLessThanOrEqual((await box(page, "#rows")).bottom + 0.5);
+});
+
+test("hiding and showing the panel keeps the system usage graph history", async ({ page }) => {
+  await open(page, snapshot(), {
+    show_character: true,
+    panel_style: "detail",
+    row_order: "started",
+    panel_opacity: 0.8,
+    panel_scale: 1,
+    tint_strength: 1,
+    show_numbers: false,
+    context_unit: "percent",
+    hide_keeps_limits: false,
+    show_projection: true,
+    show_system_usage: true,
+  });
+  const sample = (cpu: number) => ({
+    cpu,
+    memory_used: 8 * 1024 ** 3,
+    memory_total: 16 * 1024 ** 3,
+    memory_high: false,
+    disk: { read: 0, written: 0 },
+  });
+  await emit(page, "system-usage", sample(20));
+  await emit(page, "system-usage", sample(40));
+  await expect(page.locator(".system-cpu .system-value")).toHaveText("40%");
+
+  const stage = await box(page, "#stage");
+  const center = { x: (stage.left + stage.right) / 2, y: (stage.top + stage.bottom) / 2 };
+  await page.mouse.click(center.x, center.y);
+  await expect(page.locator("#panel")).toBeHidden();
+
+  // パネルを隠している間に届いた値も履歴へ積み、戻したときに続けて描く。
+  await emit(page, "system-usage", sample(60));
+  await emit(page, "system-usage", sample(80));
+  await page.mouse.click(center.x, center.y);
+  await expect(page.locator("#system")).toBeVisible();
+  await expect(page.locator(".system-cpu .system-value")).toHaveText("80%");
+  const line = await page.locator(".system-cpu .system-line").getAttribute("d");
+  expect(line).toBe("M26 80.0L27 60.0L28 40.0L29 20.0");
 });

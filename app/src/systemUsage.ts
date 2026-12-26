@@ -61,7 +61,7 @@ export class SystemUsageRow {
       disk: usage.disk ?? { read: 0, written: 0 },
     });
     if (this.history.length > HISTORY) this.history.shift();
-    this.draw();
+    if (!this.container.hidden) this.draw();
   }
 
   /** 最初の値が届くまでも欄の高さを取り、届いたときにパネルの行が動かないようにする。 */
