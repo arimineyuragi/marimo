@@ -144,6 +144,66 @@ fn hook_records_origin_from_environment() {
     assert!(session(home, "s2").is_none());
 }
 
+// T3 Code は会話を複製して圧縮し、次のプロンプトから複製へ乗り換える。
+#[test]
+fn a_compacted_copy_replaces_its_source_in_the_same_t3_thread() {
+    // (複製元のスレッド, 複製のスレッド, 会話ログに複製元があるか, 複製元の行が残るか)
+    let cases = [
+        (Some("thread-1"), Some("thread-1"), true, false),
+        (Some("thread-1"), Some("thread-2"), true, true),
+        (None, None, true, true),
+        // スレッドの中から起動した claude は、同じ T3CODE_THREAD_ID を引き継ぐ。
+        (Some("thread-1"), Some("thread-1"), false, true),
+    ];
+    for case in cases {
+        let (old_thread, new_thread, forked, kept) = case;
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().join("home");
+        let t3_home = dir.path().join("t3");
+        std::fs::create_dir_all(t3_home.join("userdata")).unwrap();
+        std::fs::write(t3_home.join("userdata/environment-id"), "env-1\n").unwrap();
+        let transcript = dir.path().join("new.jsonl");
+        let mut line = json!({"type": "user", "sessionId": "new", "message": {"content": "hi"}});
+        if forked {
+            line["forkedFrom"] = json!({"sessionId": "old", "messageUuid": "m1"});
+        }
+        std::fs::write(&transcript, format!("{line}\n")).unwrap();
+        let send = |thread: Option<&str>, event: Value| {
+            let mut envs = vec![("T3CODE_HOME", t3_home.to_str().unwrap())];
+            envs.extend(thread.map(|t| ("T3CODE_THREAD_ID", t)));
+            let out = run_with_env(&home, &["hook"], event.to_string().as_bytes(), &envs);
+            assert!(out.status.success() && out.stdout.is_empty());
+        };
+        send(
+            old_thread,
+            json!({"session_id": "old", "hook_event_name": "UserPromptSubmit", "prompt": "a"}),
+        );
+        let started = session(&home, "old").unwrap()["started_at"].clone();
+        // 圧縮を終えた時点では、元の会話がまだ続いている。
+        send(
+            new_thread,
+            json!({
+                "session_id": "new", "hook_event_name": "SessionStart", "source": "compact",
+                "transcript_path": transcript
+            }),
+        );
+        assert!(session(&home, "old").is_some(), "{case:?}");
+        send(
+            new_thread,
+            json!({
+                "session_id": "new", "hook_event_name": "UserPromptSubmit", "prompt": "b",
+                "transcript_path": transcript
+            }),
+        );
+        let new = session(&home, "new").unwrap();
+        assert_eq!(new["status"], "working", "{case:?}");
+        assert_eq!(session(&home, "old").is_some(), kept, "{case:?}");
+        if !kept {
+            assert_eq!(new["started_at"], started, "{case:?}");
+        }
+    }
+}
+
 #[test]
 fn post_tool_use_reads_context_tokens_from_transcript() {
     let dir = tempfile::tempdir().unwrap();

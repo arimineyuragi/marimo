@@ -1,5 +1,5 @@
 use std::fs::File;
-use std::io::{self, Read, Seek, SeekFrom};
+use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom};
 use std::path::Path;
 
 use serde::Deserialize;
@@ -92,6 +92,29 @@ pub fn read_tail(path: &Path) -> io::Result<TranscriptTail> {
         let found = tail.usage.is_some();
         (tail, found)
     })
+}
+
+#[derive(Deserialize)]
+struct ForkedLine {
+    #[serde(rename = "forkedFrom")]
+    forked_from: Option<ForkSource>,
+}
+
+#[derive(Deserialize)]
+struct ForkSource {
+    #[serde(rename = "sessionId")]
+    session_id: String,
+}
+
+/// 別の会話を複製して始まった会話なら、複製元の session_id を返す。複製した行にはどれも `forkedFrom` が付き、
+/// 複製した行はログの先頭に並ぶので、最初の行だけを読む（Claude Code の会話ログの記録で確認した。公開の仕様ではない）。
+pub fn forked_from(path: &Path) -> io::Result<Option<String>> {
+    let mut line = Vec::new();
+    BufReader::new(File::open(path)?.take(FIRST_WINDOW)).read_until(b'\n', &mut line)?;
+    Ok(serde_json::from_slice::<ForkedLine>(&line)
+        .ok()
+        .and_then(|l| l.forked_from)
+        .map(|f| f.session_id))
 }
 
 /// 親の会話の最後の行が何だったか。

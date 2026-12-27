@@ -257,6 +257,7 @@ All marimo data lives in `~/.marimo` (or `$MARIMO_HOME` if set).
 
 - **Session lifecycle**:
   - `SessionEnd` deletes sessions, except Done/Error sessions are kept unless `reason` is `clear`, `resume`, `logout`, or `prompt_input_exit` (OpenCode `session.deleted` removes Done/Error too).
+  - When T3 Code switches a conversation to its compacted copy, the copy's `UserPromptSubmit` deletes the original file ([details](#how-the-launching-app-is-identified)).
   - The app cleans up 24h-stale files, original files of backgrounded conversations, idle sessions whose process exited, and Antigravity sessions (no end hook).
   - Every file carries `provider` (absent = `claude`; unknown providers skipped by older apps) and `host` (turn-driving PID + start time).
   - Tool-specific fields: Claude Code (`transcript_path`), Codex (`source: "codex-rollout"`, `side_chat_title`), Hermes (`source: "hermes-api"`, `turn_id`, `link`), OpenCode (`source: "opencode-step"`), Antigravity (`source: "antigravity-transcript"`, `transcript_path`).
@@ -709,6 +710,7 @@ Registered hooks in `~/.gemini/config/hooks.json` invoke `marimo-hook antigravit
 - **Claude desktop (Code tab)**: Records `CLAUDE_CODE_HOST_SESSION_ID` (`local_` + up to 64 alphanumerics/hyphens) as `desktop_session` for `claude://code/continue?session=` (undocumented; falls back to focusing app).
 - **T3 Code (Claude Code, agy, and Codex threads)**: For Claude Code and agy, records `T3CODE_THREAD_ID` (`__CFBundleIdentifier=com.t3tools.t3code`, confirmed on T3 Code 0.1.16–0.1.17) and `userdata/environment-id` as `t3_thread` for `t3code://threads/<env>/<thread>` (undocumented; thread IDs can also be `mcp:launch:…` or `import:…`, with `:` percent-encoded as `%3A`). Codex shares one app-server across threads, so the environment cannot tell its thread; when the row is clicked, marimo opens T3 Code's state database (`userdata/statev2.sqlite`, undocumented schema) read-only and looks up the thread holding the Codex conversation id.
   - Child threads that T3 Code creates (for example with `delegate_task`) get a `T3CODE_THREAD_ID` shaped like `thread:delegated-task:…` or `thread:subagent:…` instead of a UUID (undocumented). Because the parent thread's row already shows it is working, Claude Code and agy conversations with such an id get no row. Codex children are already excluded because their rollout's `thread_source` is `subagent`.
+  - When T3 Code is set to compact context beside the turn, it copies the Claude Code conversation, compacts the copy, and switches to it at the next prompt, so the `session_id` changes within one thread (confirmed on T3 Code 0.1.18, undocumented). On `UserPromptSubmit`, marimo reads `forkedFrom.sessionId` from the first transcript line; if it names a row with the same `t3_thread`, the new row takes over its `started_at` and the old row is deleted. A matching thread alone is not enough, because another `claude` started inside the thread inherits the same `T3CODE_THREAD_ID`.
 
 ### Click-through
 

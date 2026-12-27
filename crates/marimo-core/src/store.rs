@@ -250,6 +250,9 @@ pub struct HookExtras {
     /// Codex の rollout の turn_context から読んだ、承認を自動レビューが判断するか。読めなければ None で、
     /// 覚えている値を変えない。
     pub auto_review: Option<bool>,
+    /// 会話ログから読んだ、この会話の複製元の session_id。複製元の行が同じ T3 Code のスレッドのものなら、
+    /// その行をこの会話の行で置き換える。
+    pub forked_from: Option<String>,
     /// 行を作らない会話。プログラムから始めた Codex の会話は、利用者が見守る相手ではなく、Claude Code から
     /// 任されたものなら任せた側の行がすでに作業中を示しているので、並べない。既にある行は、ここで消す。
     pub hidden: bool,
@@ -384,9 +387,21 @@ fn apply_session(home: &MarimoHome, input: &HookInput, extras: &HookExtras) -> i
             // 調べ直すかどうかは保存済みの repo_checked_cwd で決まるので、ロックの内側で調べる。調べるのは
             // cwd が変わったときだけで、セッションごとにふつうは一度なので、ロックを持つ時間はほとんど延びない。
             refresh_repo(input, &mut next, |cwd| repo_name(Path::new(cwd)));
+            let replaced = extras
+                .forked_from
+                .as_deref()
+                .and_then(|id| read_session(home, input.provider, id))
+                .filter(|old| same_t3_thread(old, &next));
+            // パネルは started_at の順に並べられるので、引き継いで行の位置を保つ。
+            if let Some(old) = &replaced {
+                next.started_at = next.started_at.min(old.started_at);
+            }
             write_json_atomic(path, &next)?;
             record(Some(&next));
-            Ok(())
+            match &replaced {
+                Some(old) => remove_replaced(home, old, now),
+                None => Ok(()),
+            }
         }
         Transition::Delete => {
             match fs::remove_file(path) {
@@ -413,6 +428,26 @@ fn apply_session(home: &MarimoHome, input: &HookInput, extras: &HookExtras) -> i
             }
         }
     }
+}
+
+// 複製元と同じ T3 Code のスレッドで動いているか。利用者が会話を枝分かれさせたときは、別のスレッドや端末で
+// 元の会話も続けられるので、複製というだけでは置き換えない。
+fn same_t3_thread(old: &SessionState, next: &SessionState) -> bool {
+    let thread = |s: &SessionState| s.origin.as_ref().and_then(|o| o.t3_thread.clone());
+    thread(old).is_some_and(|t| thread(next) == Some(t))
+}
+
+// 呼ぶ側がロックを持っていること。
+fn remove_replaced(home: &MarimoHome, old: &SessionState, now: u64) -> io::Result<()> {
+    let Some(path) = home.session_file(old.provider, &old.session_id) else {
+        return Ok(());
+    };
+    match fs::remove_file(&path) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(e),
+        _ => {}
+    }
+    record_stats(home, Some(old), None, last_hook_at(old, now), now);
+    Ok(())
 }
 
 /// 状態を変えずに、コンテキストの使用量だけを書き換える。statusLine と同じく、セッションのファイルは

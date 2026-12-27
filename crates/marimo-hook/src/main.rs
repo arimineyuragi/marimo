@@ -178,6 +178,15 @@ fn hook(provider: Provider) -> Result<(), String> {
         ),
         Provider::Hermes | Provider::Opencode | Provider::Antigravity => (None, None),
     };
+    // T3 Code はターンの裏で会話を圧縮するとき、会話を複製して複製のほうを圧縮し、次のプロンプトから複製へ
+    // 乗り換える（T3 Code 0.1.18 のアプリの中のコードと会話ログで確認した。公開の仕様ではない）。乗り換えるまでは
+    // 元の会話が続くので、複製元はプロンプトのときだけ読む。
+    let forked_from = parsed
+        .transcript_path
+        .as_deref()
+        .filter(|_| provider == Provider::Claude && parsed.hook_event_name == "UserPromptSubmit")
+        .and_then(|p| transcript::forked_from(std::path::Path::new(p)).ok())
+        .flatten();
     let title = codex::codex_home()
         .filter(|_| parsed.wants_codex_title())
         .and_then(|home| codex::thread_name(&home, &parsed.session_id));
@@ -206,6 +215,7 @@ fn hook(provider: Provider) -> Result<(), String> {
         rollout,
         title,
         host: host(&parsed.hook_event_name, current.as_ref()),
+        forked_from,
         // T3 Code の Codex は一つの app-server を複数のスレッドで使い回すので、環境変数のスレッドの id は
         // 会話ごとに決まらない。Codex の子は rollout の thread_source で除く。
         hidden: meta.as_ref().is_some_and(|m| !m.started_by_hand())

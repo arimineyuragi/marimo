@@ -255,6 +255,7 @@ agy はフック終了まで処理が止まるため、状態決定に必要な 
 
 - セッションファイルのライフサイクル:
   - `SessionEnd` で削除されるが、完了・エラーは `reason` が `clear` / `resume` / `logout` / `prompt_input_exit` のときのみ削除（OpenCode の `session.deleted` は完了・エラーも削除）。
+  - T3 Code が圧縮した複製へ乗り換えた会話の元のファイルは、複製の `UserPromptSubmit` で削除される（[起動元のアプリの見分け方](#起動元のアプリの見分け方)）。
   - 24 時間未更新・バックグラウンド移行元・プロセス終了済み待機セッションはアプリが自動削除（Antigravity は終了フックがないためアプリ側で削除）。
   - 全ツール共通で `provider`（未指定は `claude`、未知の `provider` は旧アプリがスキップ）と `host`（ターン実行プロセスの PID・起動時刻）を持つ。
   - ツール固有フィールド: Claude Code は `transcript_path`、Codex は `source: "codex-rollout"` / `side_chat_title`、Hermes は `source: "hermes-api"` / `turn_id` / `link`、OpenCode は `source: "opencode-step"`、Antigravity は `source: "antigravity-transcript"` / `transcript_path`。
@@ -707,6 +708,7 @@ OpenCode v2 プラグイン（`plugins/marimo.js`）は、TUI ではなく会話
 - Claude デスクトップ（Code タブ）: 環境変数 `CLAUDE_CODE_HOST_SESSION_ID`（`local_`＋英数字・ハイフン 64 文字以内）を `desktop_session` として記録し、`claude://code/continue?session=` で開く（非公開仕様、形式外は前面表示のみ）。
 - T3 Code（Claude Code / agy / Codex のスレッド）: Claude Code と agy は、環境変数 `T3CODE_THREAD_ID`（`__CFBundleIdentifier=com.t3tools.t3code`、T3 Code 0.1.16〜0.1.17 確認）と `userdata/environment-id` を `t3_thread` として記録し、`t3code://threads/<env>/<thread>` で開く（非公開仕様。スレッド ID は UUID のほか `mcp:launch:…` や `import:…` の形もあるため `:` は `%3A` へ符号化する）。Codex は一つの app-server を複数のスレッドで使い回すため環境変数からはスレッドが決まらず、行を押したときに T3 Code の状態の DB（`userdata/statev2.sqlite`、非公開の表の形）を読み取り専用で開き、Codex の会話の id を持つスレッドを引く。
   - T3 Code が `delegate_task` などで作成した子のスレッドは、`T3CODE_THREAD_ID` が UUID ではなく `thread:delegated-task:…` や `thread:subagent:…` の形になる（非公開仕様）。子を任せた親のスレッドの行が作業中を示すため、Claude Code と agy では、この形の id を持つ会話の行を作成しない。Codex の子は rollout の `thread_source` が `subagent` であるため、元から除外される。
+  - T3 Code がターンの裏で会話を圧縮する設定では、Claude Code の会話を複製して複製のほうを圧縮し、次のプロンプトから複製へ乗り換えるため、同じスレッドのまま `session_id` が変わる（T3 Code 0.1.18 で確認、非公開仕様）。`UserPromptSubmit` のときに会話ログの最初の行の `forkedFrom.sessionId` を読み、それが同じ `t3_thread` の行を指していれば、`started_at` を引き継いで元の行を削除する。スレッドの中から起動した別の `claude` も同じ `T3CODE_THREAD_ID` を引き継ぐため、スレッドの一致だけでは判定しない。
 
 ### クリックの透過
 
